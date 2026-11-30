@@ -2362,7 +2362,7 @@ def render_briefing_card(out_dir=None):
             return None
         current_index = campaign.get("current_phase_index")
         current_phase = phases[current_index] if isinstance(current_index, int) and 0 <= current_index < len(phases) else {}
-        revision = "brief-wall-v2:" + hashlib.sha256(
+        revision = "brief-wall-v4:" + hashlib.sha256(
             json.dumps(campaign, ensure_ascii=False, sort_keys=True).encode()
         ).hexdigest()
 
@@ -2457,88 +2457,93 @@ def render_briefing_card(out_dir=None):
             body_height = max(row[2] for row in phase_text)
             card_h = 46 + media_height + body_height
 
-            for index, (phase, text_rows) in enumerate(zip(phases, phase_text)):
-                x = PAD + index * (card_w + card_gap)
-                is_current = index == current_index
-                status_key = phase.get("status_key") or "unknown"
-                status_color = _phase_color(status_key)
-                border = GOLD if is_current else LINE2
-                dr.rectangle([x, y, x + card_w, y + card_h], fill=PANEL, outline=border, width=2 if is_current else 1)
-                dr.rectangle([x, y, x + card_w, y + 46], fill=(24, 24, 24), outline=LINE)
-                dr.text((x + 12, y + 8), f"阶段 {index + 1:02d}", font=F(16, True), fill=TEXT)
-                code = f"PHASE {index + 1:02d}"
-                dr.text((x + 12, y + 27), code, font=F(11), fill=MUTE)
-                status = phase.get("status_cn") or "未知"
-                status_w = dr.textlength(status, font=F(13, True))
-                dr.text((x + card_w - 10 - status_w, y + 14), status,
-                        font=F(13, True), fill=status_color)
-                if is_current:
-                    dr.rectangle([x + card_w - 48, y + 2, x + card_w - 2, y + 7], fill=GOLD)
+            rows_total = (len(phases) + columns - 1) // columns
+            for row_idx in range(rows_total):
+                row_items = list(enumerate(phases))[row_idx * columns:(row_idx + 1) * columns]
+                for col_idx, (index, phase) in enumerate(row_items):
+                    text_rows = phase_text[index]
+                    x = PAD + col_idx * (card_w + card_gap)
+                    is_current = index == current_index
+                    status_key = phase.get("status_key") or "unknown"
+                    status_color = _phase_color(status_key)
+                    border = GOLD if is_current else LINE2
+                    dr.rectangle([x, y, x + card_w, y + card_h], fill=PANEL, outline=border, width=2 if is_current else 1)
+                    dr.rectangle([x, y, x + card_w, y + 46], fill=(24, 24, 24), outline=LINE)
+                    dr.text((x + 12, y + 8), f"阶段 {index + 1:02d}", font=F(16, True), fill=TEXT)
+                    code = f"PHASE {index + 1:02d}"
+                    dr.text((x + 12, y + 27), code, font=F(11), fill=MUTE)
+                    status = phase.get("status_cn") or "未知"
+                    status_w = dr.textlength(status, font=F(13, True))
+                    dr.text((x + card_w - 10 - status_w, y + 14), status,
+                            font=F(13, True), fill=status_color)
+                    if is_current:
+                        dr.rectangle([x + card_w - 48, y + 2, x + card_w - 2, y + 7], fill=GOLD)
 
-                media_box = (x + 1, y + 47, x + card_w - 1, y + 46 + media_height)
-                image_path = _campaign_image_file(phase.get("image_sources"))
-                phase_image = _crop_cover(
-                    image_path,
-                    (media_box[2] - media_box[0], media_box[3] - media_box[1]),
-                )
-                if phase_image:
-                    img.paste(phase_image, (media_box[0], media_box[1]))
-                else:
-                    _campaign_placeholder(dr, media_box, campaign.get("race_name"))
-                overlay_h = 78
-                phase_overlay = Image.new(
-                    "RGBA",
-                    (media_box[2] - media_box[0], media_box[3] - media_box[1]),
-                    (0, 0, 0, 0),
-                )
-                pdr = ImageDraw.Draw(phase_overlay, "RGBA")
-                pdr.rectangle([0, phase_overlay.height - overlay_h,
-                               phase_overlay.width, phase_overlay.height],
-                              fill=(0, 0, 0, 205))
-                pdr.rectangle([0, phase_overlay.height - overlay_h,
-                               5, phase_overlay.height],
-                              fill=(*status_color, 232))
-                img.paste(phase_overlay, (media_box[0], media_box[1]), phase_overlay)
-                overlay_y = media_box[3] - overlay_h + 10
-                phase_title = phase.get("title_cn") or phase.get("title") or "未命名阶段"
-                dr.text((x + 13, overlay_y), phase_title,
-                        font=F(20 if columns < 3 else 17, True), fill=TEXT)
-                phase_en = phase.get("title") if phase.get("title_cn") else ""
-                if phase_en:
-                    dr.text((x + 13, overlay_y + 24), phase_en,
+                    media_box = (x + 1, y + 47, x + card_w - 1, y + 46 + media_height)
+                    image_path = _campaign_image_file(phase.get("image_sources"))
+                    phase_image = _crop_cover(
+                        image_path,
+                        (media_box[2] - media_box[0], media_box[3] - media_box[1]),
+                    )
+                    if phase_image:
+                        img.paste(phase_image, (media_box[0], media_box[1]))
+                    else:
+                        _campaign_placeholder(dr, media_box, campaign.get("race_name"))
+                    overlay_h = 78
+                    phase_overlay = Image.new(
+                        "RGBA",
+                        (media_box[2] - media_box[0], media_box[3] - media_box[1]),
+                        (0, 0, 0, 0),
+                    )
+                    pdr = ImageDraw.Draw(phase_overlay, "RGBA")
+                    pdr.rectangle([0, phase_overlay.height - overlay_h,
+                                   phase_overlay.width, phase_overlay.height],
+                                  fill=(0, 0, 0, 205))
+                    pdr.rectangle([0, phase_overlay.height - overlay_h,
+                                   5, phase_overlay.height],
+                                  fill=(*status_color, 232))
+                    img.paste(phase_overlay, (media_box[0], media_box[1]), phase_overlay)
+                    overlay_y = media_box[3] - overlay_h + 10
+                    phase_title = phase.get("title_cn") or phase.get("title") or "未命名阶段"
+                    dr.text((x + 13, overlay_y), phase_title,
+                            font=F(20 if columns < 3 else 17, True), fill=TEXT)
+                    phase_en = phase.get("title") if phase.get("title_cn") else ""
+                    if phase_en:
+                        dr.text((x + 13, overlay_y + 24), phase_en,
+                                font=F(11), fill=GOLD2)
+                    result_y = media_box[3] - 33
+                    dr.text((x + 13, result_y),
+                            f"结果 · {status}" + (f" / {phase.get('status_en')}" if phase.get("status_en") else ""),
+                            font=F(11, True), fill=status_color)
+                    reward = phase.get("reward") or {}
+                    reward_text = _money_amount(reward)
+                    if not reward:
+                        reward_text = "无阶段奖励"
+                    rw = dr.textlength(reward_text, font=F(11))
+                    dr.text((x + card_w - 10 - rw, result_y), reward_text,
                             font=F(11), fill=GOLD2)
-                result_y = media_box[3] - 33
-                dr.text((x + 13, result_y),
-                        f"结果 · {status}" + (f" / {phase.get('status_en')}" if phase.get("status_en") else ""),
-                        font=F(11, True), fill=status_color)
-                reward = phase.get("reward") or {}
-                reward_text = _money_amount(reward)
-                if not reward:
-                    reward_text = "无阶段奖励"
-                rw = dr.textlength(reward_text, font=F(11))
-                dr.text((x + card_w - 10 - rw, result_y), reward_text,
-                        font=F(11), fill=GOLD2)
 
-                body_y = media_box[3] + 12
-                dr.text((x + 12, body_y), "简报", font=F(13, True), fill=GOLD)
-                body_y += 24
-                for line in text_rows[0]:
-                    dr.text((x + 12, body_y), line, font=phase_font, fill=TEXT)
-                    body_y += 22
-                body_y += 8
-                dr.line([(x + 12, body_y), (x + card_w - 12, body_y)], fill=LINE)
-                body_y += 10
-                dr.text((x + 12, body_y), "战报", font=F(13, True), fill=status_color)
-                body_y += 24
-                for line in text_rows[1]:
-                    dr.text((x + 12, body_y), line, font=report_font, fill=DIM)
-                    body_y += 22
-            y += card_h + 18
+                    body_y = media_box[3] + 12
+                    dr.text((x + 12, body_y), "简报", font=F(13, True), fill=GOLD)
+                    body_y += 24
+                    for line in text_rows[0]:
+                        dr.text((x + 12, body_y), line, font=phase_font, fill=TEXT)
+                        body_y += 22
+                    body_y += 8
+                    dr.line([(x + 12, body_y), (x + card_w - 12, body_y)], fill=LINE)
+                    body_y += 10
+                    dr.text((x + 12, body_y), "战报", font=F(13, True), fill=status_color)
+                    body_y += 24
+                    for line in text_rows[1]:
+                        dr.text((x + 12, body_y), line, font=report_font, fill=DIM)
+                        body_y += 22
+                y += card_h + 18
             dr.text((PAD, y), "文案：活动战役中文层优先，缺失时按战役/阶段 ID 回退 campaign_zh.json。",
                     font=F(13), fill=MUTE)
             return y + 40
 
-        return _render_cached(out_path, "", revision, draw)
+        caption = f"活动战役档案 · {len(phases)} 个阶段全部展示"
+        return _render_cached(out_path, "", revision, draw, caption=caption)
     except Exception:
         if os.environ.get("HD2_CARD_DEBUG"):
             import traceback

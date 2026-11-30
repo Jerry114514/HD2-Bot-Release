@@ -74,10 +74,10 @@ def campaign_document(count=3):
     statuses = [(2, "success"), (3, "failure"), (0, "in_progress")]
     phases = []
     for index in range(count):
-        status, key = statuses[index]
+        status, key = statuses[index % len(statuses)]
         phases.append({
             "id": 700 + index,
-            "title": ("ASSAULT", "RETREAT", "ASSURANCE")[index],
+            "title": ("ASSAULT", "RETREAT", "ASSURANCE", "AFTERMATH", "REPRISAL")[index],
             "title_cn": "",
             "briefing": f"English briefing {index}",
             "briefing_cn": "",
@@ -118,7 +118,7 @@ def campaign_document(count=3):
 def campaign_translations(count=3):
     phases = {
         str(700 + index): {
-            "title": ("突袭", "撤退", "保证")[index],
+            "title": ("突袭", "撤退", "保证")[index % 3],
             "briefing": f"第{index + 1}阶段完整中文简报。\n\n第二段内容。",
         }
         for index in range(count)
@@ -278,6 +278,31 @@ class CampaignArchiveTests(unittest.TestCase):
         phase_x = [xy[0] for label, xy in labels if label.startswith("阶段 0")]
         self.assertGreaterEqual(len(set(phase_x)), 3)
         self.assertIn("ARCHIVE IMAGE / SIGNAL LOST", rendered)
+
+    def test_phases_beyond_three_wrap_into_rows(self):
+        doc = campaign_document(5)
+        labels = []
+        original = ImageDraw.ImageDraw.text
+
+        def text_hook(draw, xy, value, *args, **kwargs):
+            labels.append((str(value), xy))
+            return original(draw, xy, value, *args, **kwargs)
+
+        with tempfile.TemporaryDirectory() as temp:
+            with patch.object(report_card, "_site_get", return_value=doc), \
+                 patch.object(data, "campaign_zh_document", return_value=campaign_translations(5)), \
+                 patch.object(report_card, "_campaign_image_file", return_value=None), \
+                 patch.object(ImageDraw.ImageDraw, "text", text_hook):
+                path = report_card.render_briefing_card(temp)
+                self.assertTrue(path and Path(path).is_file())
+                with Image.open(path) as image:
+                    self.assertEqual(image.width, report_card.W)
+                    height = image.height
+        phases = [(label, xy) for label, xy in labels if label.startswith("阶段 0")]
+        self.assertEqual(len({label for label, _xy in phases}), 5)
+        self.assertLessEqual(max(xy[0] for _label, xy in phases), report_card.W - report_card.PAD)
+        self.assertEqual(len({xy[1] for _label, xy in phases}), 2)
+        self.assertGreater(height, 1200)
 
     def test_campaign_hero_image_is_placed_in_right_column(self):
         doc = campaign_document(1)
