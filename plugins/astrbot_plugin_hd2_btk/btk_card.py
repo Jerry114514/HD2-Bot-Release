@@ -9,15 +9,26 @@ import os
 
 from astrbot_plugin_hd2_common.paths import plugin_cache_dir
 from astrbot_plugin_hd2_common.ui import pages
-from astrbot_plugin_hd2_common.ui.layout import Canvas, ellipsize, wrap_runs
+from astrbot_plugin_hd2_common.ui.layout import Canvas
 from astrbot_plugin_hd2_common.ui.tokens import (
-    AMBER, BRASS, CARD, CYAN, DIM, F, GREEN, GREEN_BG, GUTTER, LINE, MUTE, RED, RED_BG,
+    AMBER,
+    CARD,
+    CYAN,
+    DIM,
+    GREEN,
+    GREEN_BG,
+    GUTTER,
+    MUTE,
+    RED,
+    RED_BG,
     TEXT,
+    F,
 )
+from astrbot_plugin_hd2_common.ui.typography import measure
 
 CACHE_DIR = str(plugin_cache_dir("astrbot_plugin_hd2_btk", create=False))
 ANGLE_NAMES = ("正面命中", "小角度命中", "大角度命中", "极端角度命中")
-LAYOUT_TAG = "btk-layout-v7"
+LAYOUT_TAG = "btk-layout-v9"
 
 
 def _fmt(value, digits=2):
@@ -42,31 +53,27 @@ def _condition(options) -> str:
 
 def _weapon_head(c: Canvas, weapon: dict):
     name = str(weapon.get("name") or weapon.get("id") or "")
-    c.heading(name, sub=str(weapon.get("id") or ""), font_size=28, color=TEXT)
+    model = str(weapon.get("id") or "")
+    c.heading(name, sub=model if model not in name else "", font_size=28)
     meta = " · ".join(str(x) for x in (weapon.get("cat"), weapon.get("type")) if x)
     if meta:
-        mf = F(12)
-        c.dr.text((c.width - c.pad - c.text_w(meta, mf), c.y - c.line_h(F(13)) - 2),
-                  meta, font=mf, fill=MUTE)
+        c.paragraph(meta, font=F(14), color=MUTE)
+        c.gap(6)
 
 
 def _target_panel(c: Canvas, title: str, label: str, right: str = "") -> int:
-    c.panel(c.pad, c.y, c.width - c.pad * 2, 92)
-    c.dr.text((c.pad + 16, c.y + 12), title, font=F(11, True), fill=MUTE)
-    c.dr.text((c.pad + 16, c.y + 32), label, font=F(25, True), fill=TEXT)
-    if right:
-        rf = F(12)
-        c.dr.text((c.width - c.pad - 16 - c.text_w(right, rf), c.y + 52), right, font=rf, fill=DIM)
-    c.y += 92 + 14
-    return 106
-
-
-def _detail_bar(c: Canvas, x, y, w, label, value, value_color=TEXT, accent=None, h=48):
-    c.panel(x, y, w, h, fill=CARD, outline=LINE, accent=accent)
-    c.dr.text((x + 14, y + (h - c.line_h(F(11))) // 2 - 1), label, font=F(11), fill=MUTE)
-    vf = F(15, True)
-    c.dr.text((x + w - 14 - c.text_w(value, vf), y + (h - c.line_h(vf)) // 2 - 1),
-              ellipsize(c.dr, value, vf, w * 0.62), font=vf, fill=value_color)
+    width = c.width - c.pad * 2
+    heading = measure(c.dr, title, F(14, True), width - 32)
+    target = measure(c.dr, label, F(24, True), width - 32)
+    note = measure(c.dr, right, F(15), width - 32)
+    height = 24 + heading.height + target.height + note.height
+    c._ensure(height)
+    c.panel(c.pad, c.y, width, height)
+    top = heading.draw(c.dr, c.pad + 16, c.y + 10, MUTE)
+    top = target.draw(c.dr, c.pad + 16, top + 2, TEXT)
+    note.draw(c.dr, c.pad + 16, top, DIM)
+    c.gap(height + 14)
+    return height + 14
 
 
 def _stuck_text(result: dict) -> str:
@@ -104,6 +111,8 @@ def _draw_compute(c: Canvas, view: dict):
     weapon = view["weapon"]
     enemy = view["enemy"]
     part = view["part"]
+    if result.get("ok") and result.get("type") == "dot":
+        return _draw_dot(c, view)
     c.header("武器伤害测试", "BTK · BALLISTIC TERMINAL")
     _weapon_head(c, weapon)
     if not result.get("ok"):
@@ -113,9 +122,6 @@ def _draw_compute(c: Canvas, view: dict):
             message = "该元素无法穿透目标主体"
         c.paragraph(str(message or "未知错误"), font=F(17), color=TEXT)
         return c
-    if result.get("type") == "dot":
-        c.heading(str(weapon.get("name") or weapon.get("id")), font_size=26)
-        return _draw_dot(c, view)
 
     _target_panel(c, "目标部位", f"{enemy['enemy']} · {part['part']}", _condition(view["options"]))
     beam = result.get("beamSeconds") is not None
@@ -158,64 +164,48 @@ def _conclusion(entries) -> tuple[str, str]:
     ba, bb = a.get("btk"), b.get("btk")
     if ba is not None and bb is not None:
         if ba == bb:
-            return "两种护甲状态击杀击发相同，差异只体现在装甲部位的减伤", "cyan"
+            return f"本次命中部位相同，两种护甲状态均需 {ba} 发击杀", "cyan"
         if bb < ba:
             ta, tb = a.get("ttk"), b.get("ttk")
             if ta is not None and tb is not None:
                 return (f"破甲后击杀更快：{ba} 发 / {_fmt(ta)} s → {bb} 发 / {_fmt(tb)} s，"
-                        f"推荐先破甲再输出主体"), "green"
-            return f"破甲后击杀更快：{ba} 发 → {bb} 发，推荐先破甲再输出主体", "green"
-        return f"护甲完好状态击杀更少：{ba} 发 → {bb} 发，建议打装甲外露部位", "amber"
+                        f"当前距离和角度下，击发数减少 {ba - bb} 发"), "green"
+            return f"破甲后击杀更快：{ba} 发 → {bb} 发", "green"
+        return f"护甲完好状态击杀更少：{ba} 发 → {bb} 发", "amber"
     return "双状态对比：护甲完好 vs 护甲全破", "amber"
 
 
-def _state_column(c: Canvas, x, w, entry, index, accent, height=330):
-    y = c.y
-    c.panel(x, y, w, height, fill=CARD, outline=LINE, accent=accent)
-    name = str((entry.get("enemy") or {}).get("enemy") or "")
-    c.pill(x + 14, y + 12, f"状态 {index} · {_state_label(name)}",
-           color=accent, bg=(GREEN_BG if accent == GREEN else RED_BG), font=F(11, True))
-    nf = F(10)
-    c.dr.text((x + w - 14 - c.text_w(name, nf), y + 18), ellipsize(c.dr, name, nf, w * 0.5),
-              font=nf, fill=MUTE)
+def _state_column(width, entry, index, accent):
+    c = Canvas(width=width, pad=14, tall=360, bg=CARD)
+    c.gap(12)
+    enemy = entry.get("enemy") or {}
+    name = str(enemy.get("enemy") or "")
+    c.pill(c.pad, c.y, f"状态 {index} · {_state_label(name)}", color=accent,
+           bg=GREEN_BG if accent == GREEN else RED_BG, font=F(13, True))
+    c.gap(32)
+    c.paragraph(name, F(14), MUTE)
     result = entry.get("result") or {}
     if entry.get("error"):
-        c.dr.text((x + 14, y + 52), "该状态没有这个部位", font=F(17, True), fill=DIM)
-        available = "、".join(str(p.get("part")) for p in ((entry.get("enemy") or {}).get("parts") or [])[:4])
-        c.dr.text((x + 14, y + 78), ellipsize(c.dr, "可用：" + available, F(11), w - 28),
-                  font=F(11), fill=MUTE)
-        return height + 12
-    if not result.get("ok"):
-        message = str(result.get("message") or result.get("reason") or "无法计算")
-        lines = wrap_runs(c.dr, [(message, TEXT)], F(13), w - 28)[:3]
-        yy = y + 52
-        for line in lines:
-            xx = x + 14
-            for text, _style in line:
-                c.dr.text((xx, yy), text, font=F(13), fill=DIM)
-                xx += c.text_w(text, F(13))
-            yy += 20
-        return height + 12
-
-    beam = result.get("beamSeconds") is not None
-    big = f"{_fmt(result.get('beamSeconds'), 1)} s" if beam else f"{result.get('btk')} 发"
-    bf = F(34, True)
-    c.dr.text((x + 14, y + 48), big, font=bf, fill=TEXT)
-    ttk = "光束" if beam else (f"TTK {_fmt(result.get('ttk'))} s" if result.get("ttk") is not None else "")
-    if ttk:
-        c.dr.text((x + 14 + c.text_w(big, bf) + 10, y + 62), ttk, font=F(14, True), fill=accent)
-    rows = [
-        ("单次命中伤害", _fmt(result.get("perShotDamage"))),
-        ("击杀路径", str(result.get("label") or result.get("path") or "—")),
-        ("卡阈值", _stuck_text(result)),
-        ("护甲 / 该状态部位", f"AV {(entry.get('part') or {}).get('av', '—')} · "
-                              f"{(entry.get('part') or {}).get('part') or '主体'}"),
-    ]
-    ry = y + 106
-    for label, value in rows:
-        _detail_bar(c, x + 14, ry, w - 28, label, value)
-        ry += 50
-    return height + 12
+        c.paragraph("该状态没有这个部位", F(20, True), TEXT)
+        parts = [str(p["part"]) for p in enemy.get("parts") or [] if p.get("part")]
+        if parts:
+            c.paragraph("可用部位：" + "、".join(parts), F(16), DIM)
+    elif not result.get("ok"):
+        c.paragraph(str(result.get("message") or result.get("reason") or "无法计算"), F(17), DIM)
+    else:
+        beam = result.get("beamSeconds") is not None
+        big = f"{_fmt(result['beamSeconds'], 1)} s" if beam else f"{result.get('btk')} 发"
+        ttk = f"TTK {_fmt(result['ttk'])} s" if result.get("ttk") is not None else ""
+        c.heading(big, sub="光束" if beam else ttk, font_size=34, sub_color=accent)
+        part = entry.get("part") or {}
+        c.rows([
+            ("单次命中伤害", _fmt(result.get("perShotDamage"))),
+            ("击杀路径", str(result.get("label") or result.get("path") or "—")),
+            ("卡阈值", _stuck_text(result)),
+            ("护甲 / 该状态部位", f"AV {part.get('av', '—')} · {part.get('part') or '主体'}"),
+        ], row_h=49)
+    c.gap(12)
+    return c
 
 
 def _draw_compare(c: Canvas, view: dict):
@@ -228,11 +218,15 @@ def _draw_compare(c: Canvas, view: dict):
                   f"{base} · {part['part'] if part else '—'}", _condition(view["options"]))
     text, tone = _conclusion(entries)
     c.banner(text, label="结论", tone=tone)
-    cw = (c.width - c.pad * 2 - GUTTER) / 2
-    start_y = c.y
-    _state_column(c, c.pad, cw, entries[0], 1, GREEN)
-    _state_column(c, c.pad + cw + GUTTER, cw, entries[1] if len(entries) > 1 else {}, 2, RED)
-    c.y = start_y + 330 + 12
+    width = (c.width - c.pad * 2 - GUTTER) // 2
+    left = _state_column(width, entries[0], 1, GREEN)
+    right = _state_column(width, entries[1] if len(entries) > 1 else {}, 2, RED)
+    height = max(left.y, right.y)
+    for column, accent in ((left, GREEN), (right, RED)):
+        column._ensure(height - column.y)
+        column.y = height
+        column.dr.rectangle((0, 0, 3, height), fill=accent)
+    c.columns(left, right)
     return c
 
 
@@ -244,8 +238,7 @@ def _draw_scan(c: Canvas, view: dict):
     c.heading(f"{weapon['id']} · {weapon['name']}", font_size=24)
     context = ("致死部位" if fatal_only else "全部部位") + f" · 命中 {len(rows)} 个组合"
     cf = F(12)
-    c.dr.text((c.width - c.pad - c.text_w(context, cf), c.y - c.line_h(F(13)) - 2),
-              context, font=cf, fill=MUTE)
+    c.paragraph(context, cf, MUTE)
     if not rows:
         c.banner("未发现卡阈值组合（BTK≤3 且前序命中达到 90% 的组合为空）", label="结果", tone="cyan")
         return c

@@ -8,7 +8,7 @@ import framework
 
 framework.install()
 
-from astrbot_plugin_hd2_war_report import report_card as card  # noqa: E402
+from astrbot_plugin_hd2_war_report import planet_card as card  # noqa: E402
 from test_core import snapshot  # noqa: E402
 
 
@@ -17,7 +17,8 @@ class PlanetCardCacheTests(unittest.TestCase):
         """渲染一次，截获传给 _render_cached 的缓存键（不真画图）。"""
         revs = []
 
-        def capture(out_path, meta_path, rev, draw_fn, page_info=None, column_height=2100):
+        def capture(out_path, meta_path, rev, draw_fn, page_info=None, column_height=2100, document=None):
+            self.assertIs(document, doc)
             revs.append(str(rev))
             return out_path
 

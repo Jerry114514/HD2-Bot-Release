@@ -46,7 +46,7 @@ def check_text_layout():
     from astrbot_plugin_hd2_war_report import report_card as card
 
     errors = []
-    width, pad = 1080, 36
+    width, pad = card.W, card.PAD
     image = Image.new("RGB", (width, 600), card.BG)
     draw = ImageDraw.Draw(image)
 

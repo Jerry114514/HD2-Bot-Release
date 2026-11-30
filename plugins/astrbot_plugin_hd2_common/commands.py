@@ -1,13 +1,20 @@
 """Command parsing and presentation models shared by bot and console."""
-from dataclasses import dataclass
 import difflib
-import html
 import json
 from pathlib import Path
 import re
 import unicodedata
 
-from . import data, orders, tactical
+from . import data
+from .text_renderer import (
+    briefing_text as briefing_text, campaigns_text as campaigns_text, clean as clean,
+    dss_text as dss_text, news_text as news_text, order_text as order_text,
+    planet_text as planet_text, snapshot_text, value as value,
+)
+from .view_model import (
+    FACTIONS as FACTIONS, TASK_NAMES as TASK_NAMES, CardDocument as Result,
+    campaign_rows as campaign_rows, mo_tasks as mo_tasks, names, planet_name,
+)
 
 ALIASES = {
     "战报": "report", "目前战况如何": "report", "现在在打哪里": "report",
@@ -135,91 +142,6 @@ def parse(message):
     return None
 
 
-def clean(value):
-    return html.unescape(re.sub(r"<[^>]*>", "", str(value or ""))).strip()
-
-
-def names():
-    table = json.loads((Path(__file__).parent / "planet_names.json").read_text(encoding="utf-8"))
-    return {str(name).upper(): str(label).strip() for name, label in table.items() if str(label).strip()}
-
-
-def planet_name(planet):
-    name = planet.get("name") or str(planet.get("index", "未知星球"))
-    return names().get(name.upper(), name)
-
-
-FACTIONS = {"Humans": "超级地球", "Terminids": "终结族", "Terminid": "终结族",
-            "Automaton": "机器人", "Automatons": "机器人", "Illuminate": "光能族",
-            1: "超级地球", 2: "终结族", 3: "机器人", 4: "光能族"}
-TASK_NAMES = {2: "消灭敌人", 3: "完成任务", 9: "解放星球", 11: "解放指定星球", 13: "守住指定星球", 15: "收集资源"}
-
-
-def mo_tasks(doc):
-    mo, assignment = doc.get("major_order") or {}, doc.get("assignments") or {}
-    enriched = mo.get("tasks") or {}
-    rows = enriched.get("items", []) if isinstance(enriched, dict) else enriched
-    if rows:
-        return [{**row, "name": row.get("name") or row.get("label") or
-                 (str(row.get("action") or TASK_NAMES.get(row.get("type"), "任务")) +
-                  (" · " + str(row["faction_name"]) if row.get("faction_name") else ""))} for row in rows]
-    result = []
-    for i, task in enumerate(assignment.get("tasks") or []):
-        values, types = task.get("values") or [], task.get("valueTypes") or []
-        goal = next((values[j] for j, t in enumerate(types) if t == 3 and j < len(values)), None)
-        pidx = next((values[j] for j, t in enumerate(types) if t == 12 and j < len(values)), None)
-        planet = next((p for p in doc.get("planets", []) if p.get("index") == pidx), {})
-        progress = assignment.get("progress") or []
-        result.append({"type": task.get("type"), "name": TASK_NAMES.get(task.get("type"), f"任务{i+1}") +
-                       (" · " + planet_name(planet) if planet else ""), "goal": goal,
-                       "progress": progress[i] if i < len(progress) else None})
-    return result
-
-
-def value(value, digits=1):
-    return "未知" if value is None else f"{value:.{digits}f}"
-
-
-def order_text(doc):
-    mo, assignment = doc.get("major_order") or {}, doc.get("assignments") or {}
-    content = data.major_order_content(doc)
-    if not assignment and not mo:
-        return "🎖️ 当前没有进行中的重要指令。\n\n" + orders.special_orders_text(doc)
-    lines = ["🎖️ " + (content.get("title") or "重要指令"), content.get("text") or "暂缺正文"]
-    if lines[1] and not re.search(r"[\u4e00-\u9fff]", lines[1]):
-        lines.insert(1, "暂缺中文正文，以下为来源原文：")
-    for row in mo_tasks(doc):
-        current, goal = row.get("progress"), row.get("goal")
-        lines.append(f"• {clean(row.get('name') or row.get('label') or TASK_NAMES.get(row.get('type'), '任务'))}："
-                     f"{value(data.percent(current, goal))}%（{data.fmt_big_num(current)}/{data.fmt_big_num(goal)}）")
-    if assignment.get("deadline"):
-        lines.append("截止：" + assignment["deadline"])
-        if data.timestamp(assignment["deadline"]) is not None and data.timestamp(doc.get("fetchedAt")) is not None and data.timestamp(assignment["deadline"]) <= data.timestamp(doc["fetchedAt"]):
-            lines.append("该指令截止时间已过，等待新指令。")
-    lines.extend(["", orders.special_orders_text(doc)])
-    return "\n".join(line for line in lines if line)
-
-
-def campaign_rows(doc):
-    planets = {str(p.get("index")): p for p in doc.get("planets", [])}
-    rows = []
-    for campaign in doc.get("campaigns") or []:
-        planet = planets.get(str((campaign.get("planet") or {}).get("index", campaign.get("planetIndex"))))
-        if planet:
-            rows.append((planet, data.campaign_state(doc, planet)))
-    return sorted(rows, key=lambda row: -(data.number(row[0].get("players")) or 0))
-
-
-def campaigns_text(doc):
-    lines = ["🌌 战线总览"]
-    for planet, state in campaign_rows(doc):
-        lines.append(f"• {planet_name(planet)}｜{FACTIONS.get(state['faction'], state['faction'])} {state['status']}｜"
-                     f"{value(state['progress'])}%｜在线 {data.fmt_big_num(planet.get('players'))}｜"
-                     f"净速率 {value(state['rate'], 3)}%/h（{'实测' if state['measured'] else '推演' if state['rate'] is not None else '未知'}）"
-                     + (f"｜防御截止 {state['deadline']}" if state['defending'] and state['deadline'] else ""))
-    return "\n".join(lines) if len(lines) > 1 else "🌌 当前没有进行中的战线。"
-
-
 def _planet_exact(doc, query):
     query = data.planet_key(query)
     name_map = names()
@@ -289,107 +211,6 @@ def find_planet(doc, query):
     return resolve_planet(doc, query)[0]
 
 
-def planet_text(doc, planet):
-    state = data.campaign_state(doc, planet)
-    lines = ["🪐 " + planet_name(planet), f"状态：{state['status']}", f"阵营：{FACTIONS.get(state['faction'], state['faction'])}",
-             f"{'防御' if state['defending'] else '解放'}进度：{value(state['progress'])}%",
-             f"在线：{data.fmt_big_num(planet.get('players'))}",
-             f"净速率：{value(state['rate'], 3)}%/h（{'实测' if state['measured'] else '推演' if state['rate'] is not None else '未知'}）"]
-    if state['deadline']:
-        lines.append("防御截止：" + str(state['deadline']))
-    for key, label in (("biome", "生态"), ("environmentals", "环境"), ("hazards", "环境风险"), ("activeEffects", "行动效果")):
-        items = planet.get(key)
-        if items:
-            if not isinstance(items, list):
-                items = [items]
-            lines.append(label + "：" + "；".join(clean(x.get("description") or x.get("name")) if isinstance(x, dict) else clean(x) for x in items))
-    objectives = tactical.compute_for(doc, planet.get("index"))
-    lines.append("🎯 战术目标：")
-    if not objectives:
-        lines.append("当前无战术目标。")
-    else:
-        for objective in objectives:
-            lines.append(f"• {objective['title']}：{objective['text']}")
-            for target in objective.get("target_links") or []:
-                lines.append(f"  目标星球：{target['name']}｜{target['url']}")
-    return "\n".join(lines)
-
-
-def dss_text(doc):
-    dss = doc.get("dss") or {}
-    if not dss:
-        return "🛰️ 暂无民主空间站数据。"
-    planet = next((p for p in doc.get("planets", []) if p.get("index") == dss.get("planetIndex")), {})
-    lines = ["🛰️ 民主空间站", "停靠：" + planet_name(planet)]
-    models = data.dss_action_models(dss)
-    if not models:
-        lines.append("当前无进行中的战术行动。")
-    for model in models:
-        lines.append(f"• {model['name']}｜{model['phase']}")
-        lines.append(model["description"])
-        lines.append(
-            f"  捐献进度：{value(model.get('progress'))}%（"
-            f"{data.fmt_big_num(model.get('current'))}/{data.fmt_big_num(model.get('target'))}）"
-        )
-        for resource_line in model.get("resource_lines") or []:
-            lines.append("  " + resource_line)
-    return "\n".join(lines)
-
-
-def briefing_text(doc):
-    active = data.campaign_view(doc)
-    if not active or active.get("available") is False:
-        return "🎬 当前没有可用的战役简报。"
-    title = clean(active.get("title_cn") or active.get("title"))
-    title_en = clean(active.get("title")) if active.get("title_cn") else ""
-    lines = ["🎬 " + title + (f" / {title_en}" if title_en else ""),
-             clean(active.get("description_cn") or active.get("description"))]
-    overall = {
-        "in_progress": "进行中 / IN PROGRESS",
-        "victory": "战役获胜 / VICTORY",
-        "defeat": "战役失败 / DEFEAT",
-    }.get(active.get("overall_status"), "进行中")
-    lines.append("战役状态：" + overall)
-    reward = active.get("reward") or {}
-    if reward:
-        amount = f" ×{reward.get('amount')}" if reward.get("amount") else ""
-        lines.append("战役奖励：" + clean(reward.get("name_cn") or reward.get("name")) + amount)
-    for index, phase in enumerate(active.get("phases") or []):
-        phase_title = clean(phase.get("title_cn") or phase.get("title"))
-        phase_en = clean(phase.get("title")) if phase.get("title_cn") else ""
-        phase_reward = phase.get("reward") or {}
-        phase_amount = f" ×{phase_reward.get('amount')}" if phase_reward.get("amount") else ""
-        lines.extend([
-            f"━━ 阶段 {index + 1:02d}"
-            + (f" · {phase_title}" if phase_title else "")
-            + (f" / {phase_en}" if phase_en else ""),
-            "状态：" + clean(phase.get("status_cn") or "未知")
-            + (f" / {phase.get('status_en')}" if phase.get("status_en") else ""),
-            "阶段奖励："
-            + (clean(phase_reward.get("name_cn") or phase_reward.get("name")) + phase_amount
-               if phase_reward else "无"),
-            "简报：" + clean(phase.get("briefing_cn") or phase.get("briefing") or "（暂无简报）"),
-            "战报：" + clean(phase.get("outcome") or "暂无可用战报。"),
-        ])
-    return "\n\n".join(line for line in lines if line)
-
-
-def news_text(doc):
-    return "\n\n".join(
-        clean(item.get("translated") or item.get("official_message") or item.get("message"))
-        for item in orders.filtered_news(doc)[:3]
-    )
-
-
-@dataclass
-class Result:
-    kind: str
-    text: str
-    document: dict
-    query: str = ""
-    title_cn: str = ""
-
-
 def result(kind, query="", doc=None):
     if kind == "api":
         from . import api_watch
@@ -409,41 +230,25 @@ def result(kind, query="", doc=None):
     doc = data.site_doc() if doc is None else doc
     if kind in ("report", "mo") and (doc.get("assignments_all") or doc.get("strategic")):
         data.enrich_official_texts(doc)
-    title_cn = ""
+    planet, note, title_cn = None, "", ""
     if kind == "planet":
         planet, note = resolve_planet(doc, query)
         query = planet["name"]
         title_cn = planet_name(planet)
-        body = planet_text(doc, planet)
         if note:
-            body = note + "\n\n" + body
-            doc = dict(doc)
-            doc["_hd2"] = {**(doc.get("_hd2") or {}), "planet_match": note}
-    elif kind == "report":
-        dist = data.player_distribution(doc)
-        summary = "在线总数：" + data.fmt_big_num(dist["total"]) + "\n" + "｜".join(label+" "+data.fmt_big_num(dist[key]) for key,label in (("humans","超级地球"),("terminids","终结族"),("automatons","机器人"),("illuminate","光能族")))
-        body = "\n\n".join([order_text(doc), summary, campaigns_text(doc), news_text(doc)])
-    elif kind == "mo":
-        body = order_text(doc)
-    elif kind == "campaigns":
-        body = campaigns_text(doc)
-    elif kind == "dss":
-        body = dss_text(doc)
-    elif kind == "briefing":
-        body = briefing_text(doc)
-    else:
-        raise ValueError("未知战况命令")
-    meta = doc.get("_hd2") or {}
-    footer = f"数据时间：{doc.get('fetchedAt', '未知')}" + ("｜缓存/数据陈旧" if meta.get("stale") else "")
-    return Result(kind, body.strip() + "\n\n" + footer, doc, query, title_cn)
+            doc = {**doc, "_hd2": {**(doc.get("_hd2") or {}), "planet_match": note}}
+    text = snapshot_text(kind, doc, planet)
+    if note:
+        text = note + "\n\n" + text
+    return Result(kind, text, doc, query, title_cn)
 
 
 def render_result(view):
-    from astrbot_plugin_hd2_war_report import report_card as card
-    functions = {"report": card.render_report_card, "mo": card.render_major_order_card,
-                 "campaigns": card.render_campaigns_card,
-                 "dss": card.render_dss_card, "briefing": card.render_briefing_card, "api":card.render_api_card}
+    from astrbot_plugin_hd2_war_report import api_card, campaign_cards, order_cards, planet_card, station_card
+    functions = {"report": order_cards.render_report_card, "mo": order_cards.render_major_order_card,
+                 "campaigns": campaign_cards.render_campaigns_card, "dss": station_card.render_dss_card,
+                 "briefing": campaign_cards.render_briefing_card, "api": api_card.render_api_card}
     with data.snapshot_scope(view.document):
         if view.kind == "planet":
-            return card.render_planet_card(view.query, title_cn=view.title_cn or None)
+            return planet_card.render_planet_card(view.query, title_cn=view.title_cn or None)
         return functions[view.kind]()

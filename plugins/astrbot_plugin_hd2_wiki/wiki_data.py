@@ -15,7 +15,7 @@ from collections import OrderedDict
 import threading
 from astrbot_plugin_hd2_common.data import get_json
 from astrbot_plugin_hd2_common.paths import plugin_cache_dir
-from astrbot_plugin_hd2_common.search import match_name, normalize, models, RULE_VERSION
+from astrbot_plugin_hd2_common.search import match_name, natural, normalize, models, RULE_VERSION
 
 try:  # AstrBot 运行时只允许使用框架提供的 logger
     from astrbot.api import logger
@@ -192,6 +192,7 @@ def wiki_lookup(keyword, include_tables=True, deadline=None, selected=None):
         "rev":"none","text":"","tables":[],"thumb":None,"candidates":[],"table_status":"not_requested",
         "search_complete":False,"has_more":False,"warnings":[],"source":WIKI_API,"rule_version":RULE_VERSION}
     rows = []
+    exact = []
     try:
         if not kw or len(kw)>160 or "|" in kw or "\x00" in kw:
             raise ValueError("请输入 1–160 字的单个查询，不支持 | 分隔查询")
@@ -204,6 +205,11 @@ def wiki_lookup(keyword, include_tables=True, deadline=None, selected=None):
             except ImportError:
                 result["warnings"].append("名称纠错依赖未安装，仍可精确查询和搜索 Wiki")
         exact = [r for r in rows if r["tier"]==0]
+        if not exact and not models(kw):
+            # A complete equipment name without its model (焦土 → PLAS-1 焦土).
+            # Keep similarly named models as choices and check page identity below.
+            exact = [r for r in rows if r.get("verified") and models(r["title"])
+                     and natural(r["title"]) == normalize(kw)]
         if len(exact)>1:
             result.update(status="ambiguous", candidates=exact, search_complete=True)
             return result
@@ -272,8 +278,10 @@ def wiki_lookup(keyword, include_tables=True, deadline=None, selected=None):
             rows = _merge(rows)
             exact = [r for r in rows if r["tier"]==0 and not r["disambiguation"]]
             if len(exact)==1 and result["search_complete"]:
-                page = next(iter(_pages(_page_query(exact[0]["title"]))),None)
-                if not _valid(page) or "disambiguation" in page.get("pageprops",{}):
+                hit = exact[0]
+                page = next(iter(_pages(_page_query(hit["title"], hit["pageid"]))), None)
+                if (not _valid(page) or page["pageid"] != hit["pageid"]
+                        or "disambiguation" in page.get("pageprops", {})):
                     page = None
             if not _valid(page):
                 result.update(status="ambiguous" if rows else "not_found" if result["search_complete"] else "unavailable",candidates=rows)
@@ -298,7 +306,11 @@ def wiki_lookup(keyword, include_tables=True, deadline=None, selected=None):
                 result["warnings"].append("表格暂不可用："+type(error).__name__)
         return result
     except (OSError, ValueError, RuntimeError) as error:
-        result.update(status="ambiguous" if rows else "unavailable",candidates=_merge(rows),search_complete=False)
+        if len(exact) == 1 and exact[0].get("verified") and selected is None:
+            result.update(status="unavailable", title=exact[0]["title"], url=exact[0]["url"],
+                          candidates=[], search_complete=False)
+        else:
+            result.update(status="ambiguous" if rows else "unavailable", candidates=_merge(rows), search_complete=False)
         result["warnings"].append(str(error) if isinstance(error,(ValueError,TimeoutError)) else type(error).__name__)
         return result
     finally:

@@ -23,7 +23,7 @@ from astrbot_plugin_hd2_roll.loadout import catalog, draw  # noqa: E402
 HERE = os.path.dirname(os.path.abspath(__file__))
 ICON_DIR = os.path.join(HERE, "icons")
 CACHE_DIR = str(plugin_cache_dir("astrbot_plugin_hd2_roll", create=False))
-LAYOUT_TAG = "roll-layout-v2"
+LAYOUT_TAG = "roll-layout-v3"
 
 SLOT_LABEL = {"primary": "主手", "secondary": "副手", "grenade": "手雷"}
 SLOT_EN = {"primary": "PRIMARY", "secondary": "SECONDARY", "grenade": "GRENADE"}
@@ -99,9 +99,8 @@ def render_roll_card(out_dir=None, result=None):
             x = c.pad + (i % 2) * (cw + GUTTER)
             y = start + (i // 2) * (96 + GUTTER)
             _stratagem_card(c, x, y, cw, 96, entry, i + 1)
-        c.y = start + 2 * 96 + GUTTER
-        c.paragraph("主手 · 副手 · 手雷 · 战略配备 ×4；抽取规则与主站 hd2-loadout 引擎一致。",
-                    font=F(11), color=MUTE)
+        c.y = start + 2 * 96 + GUTTER + 16
+        c.paragraph("抽取规则与主站 hd2-loadout 引擎一致。", font=F(16), color=DIM)
         digest = hashlib.sha256(
             (json.dumps(lo, ensure_ascii=False, sort_keys=True) + LAYOUT_TAG).encode()
         ).hexdigest()[:16]

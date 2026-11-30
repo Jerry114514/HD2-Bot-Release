@@ -3,6 +3,7 @@ import os
 import re
 import time
 
+from astrbot_plugin_hd2_common.delivery import prepare
 from astrbot.api import logger
 from astrbot.api.event import AstrMessageEvent, filter
 from astrbot.api.star import Context, Star
@@ -804,20 +805,13 @@ class Hd2PlanetInfoPlugin(Star):
             return
         try:
             view = await blocking(commands.result, "planet", query)
-            images = None
-            if not plain:
-                try:
-                    images = await blocking(commands.render_result, view)
-                except Exception as error:
-                    logger.warning(f"[HD2] 星球图片不可用：{type(error).__name__}")
-            if images:
-                for image in images if isinstance(images,list) else [images]:
-                    yield event.image_result(image)
-            else:
-                yield text_reply(event, view.text)
+            items, mode = await prepare(event, plugin="planet_info", view=view, text=view.text,
+                                        plain=plain, render_fn=commands.render_result)
+            for item in items:
+                yield item
             _log("generated", plugin="planet_info", group=_gid(event), user=_uid(event),
                  source=(view.document.get("_hd2") or {}).get("source", ""),data_version=view.document.get("fetchedAt", ""),
-                 source_time=view.document.get("fetchedAt"), output_mode="image" if images else "text",
+                 source_time=view.document.get("fetchedAt"), output_mode=mode,
                  stale=(view.document.get("_hd2") or {}).get("stale"))
         except Exception as error:
             yield text_reply(event, errors.friendly("planet", error))

@@ -342,6 +342,29 @@ class ButtonTests(unittest.TestCase):
         menu.state = "ready"
         self.assertEqual(self.press({"kind": "page", "tag": menu.tag, "page": 2}, iid="iid-5").kind, "boundary")
 
+    def test_click_while_lookup_runs_keeps_original_menu(self):
+        async def run():
+            menu, _ = self.ready()
+            menu.state = "loading"
+            e = event("/wiki")
+            payload = {"kind": "select", "tag": menu.tag, "index": 0}
+            e.get_button_interaction = lambda: type("ButtonClick", (), {
+                "action_id":"hd2_wiki:sel:1", "interaction_id":"later-click", "data":payload})()
+            with patch.object(handler, "choices", self.store), patch.object(handler, "_button_allowed", return_value=True):
+                responses = [item async for item in handler.Hd2WikiPlugin(None).on_button_action(e)]
+            self.assertTrue(responses)
+            self.assertIs(self.store.menus[menu.key], menu)
+            self.assertEqual(menu.state, "loading")
+        asyncio.run(run())
+
+    def test_cancel_removes_only_its_own_menu(self):
+        menu, _ = self.ready()
+        click = {"kind": "cancel", "tag": menu.tag, "owner": menu.key[3]}
+        self.assertEqual(self.press(click, user="someone-else").kind, "quote_owner")
+        self.assertTrue(self.store.current(menu))
+        self.assertEqual(self.press(click, iid="cancel-by-owner").kind, "cancelled")
+        self.assertFalse(self.store.current(menu))
+
     def test_owner_tag_and_duplicate_receipts(self):
         menu, _ = self.ready()
         data = {"kind": "select", "tag": menu.tag, "index": 0, "owner": "someone-else"}

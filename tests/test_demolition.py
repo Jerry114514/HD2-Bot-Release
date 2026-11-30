@@ -94,13 +94,23 @@ class DemolitionTests(unittest.TestCase):
 
     def test_common_target_comparison_card_renders_png(self):
         view = demolition.build_view("EAT-17", run_bridge)
-        with tempfile.TemporaryDirectory() as temp:
+        from PIL import ImageDraw
+        labels = []
+        draw_text = ImageDraw.ImageDraw.text
+
+        def record(draw, xy, text, *args, **kwargs):
+            labels.append((text, xy[1]))
+            return draw_text(draw, xy, text, *args, **kwargs)
+
+        with tempfile.TemporaryDirectory() as temp, patch.object(ImageDraw.ImageDraw, "text", record):
             path = demolition_card.render_demolition_card(view, temp)
-            self.assertIsInstance(path, str)
             with Image.open(path) as image:
                 self.assertEqual(image.format, "PNG")
-                self.assertEqual(image.width, 1080)
-                self.assertGreater(image.height, 900)
+                self.assertEqual(image.width, 960)
+                positions = {label: y for label, y in labels}
+                targets = [positions[row["label"]] for row in view["comparisons"]]
+                self.assertEqual(targets, sorted(set(targets)))
+                self.assertLess(targets[-1], image.height - 36)
 
     def test_plugin_uses_image_and_text_fallback(self):
         async def run():

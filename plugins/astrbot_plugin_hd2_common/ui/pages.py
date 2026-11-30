@@ -74,26 +74,35 @@ def save_pages(img, height, out_path, document=None, page_info=None, caption=Non
             dr.text((x + PAD, 14), f"{prefix}分区 {i + 1}/{n}", font=F(18, True), fill=GOLD)
             dr.line([(x, LABEL_H - 10), (x + width, LABEL_H - 10)], fill=LINE2)
         canvas.paste(img.crop((0, s, width, e)), (x, LABEL_H))
-    if caption is None:
-        if static:
-            cap = "界面生成 " + datetime.now().strftime("%Y-%m-%d %H:%M")
-        else:
-            cap = f"数据快照 {ts or '见正文'}" + quality
-    else:
-        cap = caption + quality
+    from astrbot_plugin_hd2_common.ui.typography import measure
+    details = [caption] if caption else []
+    if not static and (ts or quality):
+        details.append(("数据快照 " + ts if ts else "数据快照时间未知") + quality)
+    if not details:
+        details.append("界面生成 " + datetime.now().strftime("%Y-%m-%d %H:%M"))
     if n > 1:
-        cap += " · 各分区自左向右连续阅读"
-    dr.line([(0, total_h - FOOT_H), (total_w, total_h - FOOT_H)], fill=LINE)
-    dr.text((PAD, total_h - FOOT_H + 12), cap, font=F(13), fill=DIM)
+        details.append("各分区自左向右连续阅读")
     brand = "真理部 · MOT"
-    dr.text((total_w - PAD - dr.textlength(brand, font=F(12)), total_h - FOOT_H + 14),
-            brand, font=F(12), fill=MUTE)
+    brand_font = F(13)
+    brand_w = dr.textlength(brand, font=brand_font)
+    footer = measure(dr, " · ".join(details), F(14), total_w - 2 * PAD - brand_w - 24)
+    extra = max(0, footer.height + 22 - FOOT_H)
+    if extra:
+        if total_w * (total_h + extra) > (max_area or 34_000_000):
+            raise ValueError("内容过长，请使用文字查询或原文链接")
+        expanded = Image.new("RGB", (total_w, total_h + extra), BG)
+        expanded.paste(canvas)
+        canvas, dr = expanded, ImageDraw.Draw(expanded)
+    foot_y = total_h - FOOT_H
+    dr.line([(0, foot_y), (total_w, foot_y)], fill=LINE)
+    footer.draw(dr, PAD, foot_y + 10, DIM)
+    dr.text((total_w - PAD, foot_y + 12), brand, font=brand_font, fill=MUTE, anchor="ra")
     path = os.path.splitext(out_path)[0] + ".png"
     os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
     fd, tmp = tempfile.mkstemp(prefix=".card_", dir=os.path.dirname(path) or ".")
     os.close(fd)
     try:
-        canvas.save(tmp, format="PNG")
+        canvas.save(tmp, format="PNG", compress_level=png_level)
         os.replace(tmp, path)
     finally:
         if os.path.exists(tmp):
@@ -102,11 +111,12 @@ def save_pages(img, height, out_path, document=None, page_info=None, caption=Non
 
 
 def render_cached(out_path, meta_path, rev, draw_fn, page_info=None, column_height=2100,
-                  width=W, tall=2600, layout_tag="layout-v5", caption=None, static=False):
+                  width=W, tall=2600, layout_tag="layout-v6-prose", caption=None, static=False, document=None):
     """按 digest 复用成品图；返回单路径或路径列表。"""
     stem, _ = os.path.splitext(out_path)
     digest = hashlib.sha256(
-        (str(rev) + layout_tag + str(column_height) + (str(page_info) if page_info else "")
+        (str(rev) + layout_tag + str(width) + str(static) + str(column_height)
+         + str((document or {}).get("fetchedAt", "")) + json.dumps(_doc_meta(document), sort_keys=True) + (str(page_info) if page_info else "")
          + (str(caption) if caption else "")).encode()
     ).hexdigest()[:16]
     out_path = stem + "_" + digest + ".png"
@@ -129,7 +139,7 @@ def render_cached(out_path, meta_path, rev, draw_fn, page_info=None, column_heig
                 raise ValueError("内容过长，请使用文字查询或原文链接")
             img = Image.new("RGB", (width, y + 40), BG)
             y = draw_fn(ImageDraw.Draw(img), img)
-        paths = save_pages(img, y + 20, out_path, page_info=page_info,
+        paths = save_pages(img, y + 20, out_path, document=document, page_info=page_info,
                            column_height=column_height, caption=caption, static=static)
         from astrbot_plugin_hd2_common import data as _data
         _data.atomic_json(meta_path, {"pages": paths})

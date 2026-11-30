@@ -11,7 +11,7 @@ from test_core import ROOT  # noqa: F401  (adds project root and plugins to sys.
 from PIL import Image, ImageDraw
 
 from astrbot_plugin_hd2_common import commands, data
-from astrbot_plugin_hd2_war_report import report_card
+from astrbot_plugin_hd2_war_report import campaign_cards, card_media, order_cards
 
 
 CURRENT_TEXT = (
@@ -137,7 +137,7 @@ def campaign_translations(count=3):
 class MajorOrderTests(unittest.TestCase):
     def test_required_banner_assets_are_bundled(self):
         for name in ("banner_eagle3.webp", "banner_tcsplus6.webp"):
-            path = report_card._banner_file(f"./assets/campaign/{name}")
+            path = card_media._banner_file(f"./assets/campaign/{name}")
             self.assertTrue(path and Path(path).is_file())
             self.assertGreater(Path(path).stat().st_size, 1000)
         self.assertEqual(commands.parse("/重要指令"), ("mo", "", False))
@@ -187,10 +187,10 @@ class MajorOrderTests(unittest.TestCase):
             return original(draw, xy, value, *args, **kwargs)
 
         with tempfile.TemporaryDirectory() as temp:
-            with patch.object(report_card, "_site_get", return_value=doc), \
-                 patch.object(report_card, "_banner_file", return_value=None), \
+            with patch.object(order_cards, "_site_get", return_value=doc), \
+                 patch.object(order_cards, "_banner_file", return_value=None), \
                  patch.object(ImageDraw.ImageDraw, "text", text_hook):
-                path = report_card.render_major_order_card(temp)
+                path = order_cards.render_major_order_card(temp)
                 self.assertTrue(path and Path(path).is_file())
         rendered = "\n".join(labels)
         self.assertIn("有关TCS+出现故障", rendered)
@@ -249,7 +249,7 @@ class CampaignArchiveTests(unittest.TestCase):
 
     def test_phase_grid_uses_one_two_or_three_columns(self):
         self.assertEqual(
-            [report_card.campaign_grid_columns(count) for count in (0, 1, 2, 3, 4)],
+            [campaign_cards.campaign_grid_columns(count) for count in (0, 1, 2, 3, 4)],
             [1, 1, 2, 3, 3],
         )
 
@@ -263,14 +263,14 @@ class CampaignArchiveTests(unittest.TestCase):
             return original(draw, xy, value, *args, **kwargs)
 
         with tempfile.TemporaryDirectory() as temp:
-            with patch.object(report_card, "_site_get", return_value=doc), \
+            with patch.object(campaign_cards, "_site_get", return_value=doc), \
                  patch.object(data, "campaign_zh_document", return_value=campaign_translations(3)), \
-                 patch.object(report_card, "_campaign_image_file", return_value=None), \
+                 patch.object(campaign_cards, "_campaign_image_file", return_value=None), \
                  patch.object(ImageDraw.ImageDraw, "text", text_hook):
-                path = report_card.render_briefing_card(temp)
+                path = campaign_cards.render_briefing_card(temp)
                 self.assertTrue(path and Path(path).is_file())
                 with Image.open(path) as image:
-                    self.assertEqual(image.width, report_card.W)
+                    self.assertEqual(image.width, campaign_cards.W)
                     self.assertGreater(image.height, 900)
         rendered = "\n".join(label for label, _xy in labels)
         for value in ("突袭", "撤退", "保证", "简报", "战报", "战争债券勋章"):
@@ -289,24 +289,24 @@ class CampaignArchiveTests(unittest.TestCase):
             return original(draw, xy, value, *args, **kwargs)
 
         with tempfile.TemporaryDirectory() as temp:
-            with patch.object(report_card, "_site_get", return_value=doc), \
+            with patch.object(campaign_cards, "_site_get", return_value=doc), \
                  patch.object(data, "campaign_zh_document", return_value=campaign_translations(5)), \
-                 patch.object(report_card, "_campaign_image_file", return_value=None), \
+                 patch.object(campaign_cards, "_campaign_image_file", return_value=None), \
                  patch.object(ImageDraw.ImageDraw, "text", text_hook):
-                path = report_card.render_briefing_card(temp)
+                path = campaign_cards.render_briefing_card(temp)
                 self.assertTrue(path and Path(path).is_file())
                 with Image.open(path) as image:
-                    self.assertEqual(image.width, report_card.W)
+                    self.assertEqual(image.width, campaign_cards.W)
                     height = image.height
         phases = [(label, xy) for label, xy in labels if label.startswith("阶段 0")]
         self.assertEqual(len({label for label, _xy in phases}), 5)
-        self.assertLessEqual(max(xy[0] for _label, xy in phases), report_card.W - report_card.PAD)
+        self.assertLessEqual(max(xy[0] for _label, xy in phases), campaign_cards.W - campaign_cards.PAD)
         self.assertEqual(len({xy[1] for _label, xy in phases}), 2)
         self.assertGreater(height, 1200)
 
     def test_campaign_hero_image_is_placed_in_right_column(self):
         doc = campaign_document(1)
-        image_path = report_card._banner_file("./assets/campaign/banner_tcsplus6.webp")
+        image_path = card_media._banner_file("./assets/campaign/banner_tcsplus6.webp")
         placements = []
         original = Image.Image.paste
 
@@ -316,13 +316,13 @@ class CampaignArchiveTests(unittest.TestCase):
             return original(self, source, box, *args, **kwargs)
 
         with tempfile.TemporaryDirectory() as temp:
-            with patch.object(report_card, "_site_get", return_value=doc), \
+            with patch.object(campaign_cards, "_site_get", return_value=doc), \
                  patch.object(data, "campaign_zh_document", return_value=campaign_translations(1)), \
-                 patch.object(report_card, "_campaign_image_file", return_value=image_path), \
+                 patch.object(campaign_cards, "_campaign_image_file", return_value=image_path), \
                  patch.object(Image.Image, "paste", paste_hook):
-                path = report_card.render_briefing_card(temp)
+                path = campaign_cards.render_briefing_card(temp)
                 self.assertTrue(path and Path(path).is_file())
-        self.assertTrue(any(x > report_card.W // 2 and y < 400 for x, y in placements))
+        self.assertTrue(any(x > campaign_cards.W // 2 and y < 400 for x, y in placements))
 
 
 if __name__ == "__main__":

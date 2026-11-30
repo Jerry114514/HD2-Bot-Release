@@ -14,7 +14,9 @@ from test_core import ROOT, snapshot, load_console
 from framework import Event, install
 install()
 from astrbot_plugin_hd2_common import commands, data, diagnostics
-from astrbot_plugin_hd2_war_report import main as war, report_card as card
+from PIL import Image, ImageDraw
+from astrbot_plugin_hd2_common import help_card
+from astrbot_plugin_hd2_war_report import main as war, card_data, campaign_cards, order_cards, planet_card
 from astrbot_plugin_hd2_planet_info import main as planet
 from astrbot_plugin_hd2_variant_query import main as variant
 from astrbot_plugin_hd2_wiki import main as wiki, wiki_data
@@ -58,14 +60,14 @@ class IntegrationTests(unittest.TestCase):
     def test_report_render_uses_snapshot_distribution_and_separate_tasks(self):
         doc=snapshot();doc["player_distribution"]={"total":100,"humans":10,"terminids":20,"automatons":30,"illuminate":40}
         doc["assignments"]={"tasks":[{"type":2,"values":[1000000],"valueTypes":[3]},{"type":13,"values":[1],"valueTypes":[3]}],"progress":[1000000,0]}
-        labels=[];original=card.ImageDraw.ImageDraw.text
+        labels=[];original=ImageDraw.ImageDraw.text
         def text(draw,xy,label,*args,**kwargs):
             labels.append(str(label));return original(draw,xy,label,*args,**kwargs)
         def source(url,*args,**kwargs):
-            self.assertEqual(url,card.DATA_URL)
+            self.assertEqual(url,order_cards.DATA_URL)
             return doc
-        with tempfile.TemporaryDirectory() as temp,patch.object(card,"_site_get",side_effect=source),patch.object(card.ImageDraw.ImageDraw,"text",text):
-            self.assertTrue(Path(card.render_report_card(temp)).exists())
+        with tempfile.TemporaryDirectory() as temp,patch.object(order_cards,"_site_get",side_effect=source),patch.object(ImageDraw.ImageDraw,"text",text):
+            self.assertTrue(Path(order_cards.render_report_card(temp)).exists())
         self.assertIn("100",labels);self.assertIn("1 项",labels);self.assertNotIn("指令总进度",labels)
 
     def test_briefing_card_falls_back_when_chinese_title_is_missing(self):
@@ -82,16 +84,16 @@ class IntegrationTests(unittest.TestCase):
             "reward": {"amount": 50, "name": "Medals", "name_cn": ""},
         }
         labels = []
-        original = card.ImageDraw.ImageDraw.text
+        original = ImageDraw.ImageDraw.text
         def text(draw, xy, value, *args, **kwargs):
             labels.append(str(value))
             return original(draw, xy, value, *args, **kwargs)
         with tempfile.TemporaryDirectory() as temp, \
-             patch.object(card, "_site_get", return_value=doc), \
+             patch.object(campaign_cards, "_site_get", return_value=doc), \
              patch.object(data, "campaign_zh_document", return_value={}), \
-             patch.object(card, "_banner_file", return_value=None), \
-             patch.object(card.ImageDraw.ImageDraw, "text", text):
-            path = card.render_briefing_card(temp)
+             patch.object(campaign_cards, "_campaign_image_file", return_value=None), \
+             patch.object(ImageDraw.ImageDraw, "text", text):
+            path = campaign_cards.render_briefing_card(temp)
             self.assertTrue(path)
             self.assertTrue(Path(path).is_file())
         self.assertIn("SERENE GUARDIAN", labels)
@@ -102,7 +104,7 @@ class IntegrationTests(unittest.TestCase):
             self.assertEqual(output,[])
 
     def test_help_includes_demolition_command(self):
-        labels = [label for _title, _subtitle, rows in card.HELP_SECTIONS for label, _desc in rows]
+        labels = [label for _title, _subtitle, rows in help_card.HELP_SECTIONS for label, _desc in rows]
         self.assertTrue(any(label.startswith("/拆毁值") for label in labels))
 
     def test_wiki_text_survives_missing_render_dependencies(self):
@@ -234,28 +236,28 @@ class IntegrationTests(unittest.TestCase):
         }
         grp = {key: "终结族变种" for key in cn}
         labels = []
-        original = card.ImageDraw.ImageDraw.text
+        original = ImageDraw.ImageDraw.text
         def text(draw, xy, value, *args, **kwargs):
             labels.append(str(value))
             return original(draw, xy, value, *args, **kwargs)
         with tempfile.TemporaryDirectory() as temp, data.snapshot_scope(doc), \
-             patch.object(card, "_starmap_cn_map", return_value={}), \
-             patch.object(card, "_planet_intel", return_value=(cn, grp)), \
-             patch.object(card, "_sector_maps", return_value={}), \
-             patch.object(card, "_planet_icon_file", return_value=None), \
-             patch.object(card, "_biome_landscape", return_value=None), \
-             patch.object(card, "_planet_biome_name", return_value="Test Biome"), \
-             patch.object(card, "_region_tables", return_value=({}, {})), \
-             patch.object(card.ImageDraw.ImageDraw, "text", text):
-            path = card.render_planet_card("X-45", title_cn="X-45", out_dir=temp)
+             patch.object(planet_card, "_starmap_cn_map", return_value={}), \
+             patch.object(planet_card, "_planet_intel", return_value=(cn, grp)), \
+             patch.object(planet_card, "_sector_maps", return_value={}), \
+             patch.object(planet_card, "_planet_icon_file", return_value=None), \
+             patch.object(planet_card, "_biome_landscape", return_value=None), \
+             patch.object(planet_card, "_planet_biome_name", return_value="Test Biome"), \
+             patch.object(planet_card, "_region_tables", return_value=({}, {})), \
+             patch.object(ImageDraw.ImageDraw, "text", text):
+            path = planet_card.render_planet_card("X-45", title_cn="X-45", out_dir=temp)
         self.assertTrue(path)
         self.assertEqual(labels.count("腐蚀变种"), 1)
         self.assertEqual(labels.count("毒瘴变种"), 1)
-        self.assertEqual(card._dedupe_effect_items(
+        self.assertEqual(planet_card._dedupe_effect_items(
             [1430, 1431, 1432, 1433, 1434], cn, grp
         ), [("腐蚀变种", "终结族变种"), ("毒瘴变种", "终结族变种")])
-        with patch.object(card, "_site_get", return_value={}):
-            fallback_cn, fallback_grp = card._planet_intel()
+        with patch.object(planet_card, "_site_get", return_value={}):
+            fallback_cn, fallback_grp = planet_card._planet_intel()
         for eid in (1430, 1431):
             self.assertEqual(fallback_cn[eid], "腐蚀变种")
             self.assertEqual(fallback_grp[eid], "终结族变种")
@@ -279,28 +281,28 @@ if(/<b>name|<i>msg|<u>detail|bad\(\)/.test(body.innerHTML))throw Error('unescape
     def test_real_pillow_defense_and_pagination(self):
         doc=snapshot()
         labels=[]
-        original=card.ImageDraw.ImageDraw.text
+        original=ImageDraw.ImageDraw.text
         def text(draw,xy,value,*a,**kw):
             labels.append(str(value));return original(draw,xy,value,*a,**kw)
-        with tempfile.TemporaryDirectory() as temp, data.snapshot_scope(doc),patch.object(card,"_starmap_cn_map",return_value={}),patch.object(card.ImageDraw.ImageDraw,"text",text):
-            path=card.render_campaigns_card(temp)
+        with tempfile.TemporaryDirectory() as temp, data.snapshot_scope(doc),patch.object(campaign_cards,"_starmap_cn_map",return_value={}),patch.object(ImageDraw.ImageDraw,"text",text):
+            path=campaign_cards.render_campaigns_card(temp)
             self.assertTrue(Path(path).is_file());self.assertTrue(any("防御战役中" in t for t in labels));self.assertIn("25.0%",labels)
             doc["campaigns"]*=65
             doc["fetchedAt"]="long-fixture"
-            paths=card.render_campaigns_card(temp)
+            paths=campaign_cards.render_campaigns_card(temp)
             # 多页已合并为单张宽图（分区自左向右）：返回单一路径，列高受控、宽度随列数增长
             self.assertIsInstance(paths,str)
-            with card.Image.open(paths) as img:
+            with Image.open(paths) as img:
                 self.assertLessEqual(img.height,2224)
-                self.assertGreater(img.width,card.W)
+                self.assertGreater(img.width,campaign_cards.W)
 
     def test_planet_card_title_uses_normalized_starmap_key(self):
-        with tempfile.TemporaryDirectory() as temp,patch.object(card,"CACHE_DIR",temp),patch.object(card,"_site_get",return_value={"planets":{"X-45":{"cn":"X45"}}}),patch.object(card,"_bundled_planet_names",return_value={"X-45":"旧占位名"}):
-            names=card._starmap_cn_map()
+        with tempfile.TemporaryDirectory() as temp,patch.object(card_data,"CACHE_DIR",temp),patch.object(card_data,"_site_get",return_value={"planets":{"X-45":{"cn":"X45"}}}),patch.object(card_data,"_bundled_planet_names",return_value={"X-45":"旧占位名"}):
+            names=card_data._starmap_cn_map()
         self.assertEqual(names["x45"],"X45")
-        self.assertEqual(card._planet_display_name("X-45","",names,"X-45"),"X45")
-        self.assertEqual(card._planet_display_name("X-45","旧结果标题",names,"X-45"),"X45")
-        self.assertEqual(card._planet_display_name("X-45","结果标题",{},"X-45"),"结果标题")
+        self.assertEqual(card_data._planet_display_name("X-45","",names,"X-45"),"X45")
+        self.assertEqual(card_data._planet_display_name("X-45","旧结果标题",names,"X-45"),"X45")
+        self.assertEqual(card_data._planet_display_name("X-45","结果标题",{},"X-45"),"结果标题")
 
 
 if __name__=="__main__":unittest.main()

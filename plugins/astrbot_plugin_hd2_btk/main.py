@@ -9,6 +9,7 @@ import sys
 import time
 import unicodedata
 
+from astrbot_plugin_hd2_common.delivery import prepare
 from astrbot.api import logger
 from astrbot.api.event import filter
 from astrbot.api.star import Star
@@ -720,27 +721,19 @@ class Hd2BtkPlugin(Star):
         parsed = parse_event(event)
         if not parsed or parsed[0] != "btk":
             return
-        _, args, _plain = parsed
-        plain = bool(_plain)
+        _, args, plain = parsed
         started = time.monotonic()
         try:
             hd2_log("matched", plugin="btk", text=getattr(event, "message_str", ""),
                     group=getattr(event.message_obj, "group_id", ""), user=event.get_sender_id())
             view = await blocking(build_view, args)
-            image = None
-            if not plain and view.get("kind") in ("compute", "compare", "scan"):
-                try:
-                    image = await blocking(render, view)
-                except Exception as render_error:
-                    logger.warning(f"[HD2-BTK] 图片不可用，回退文字：{type(render_error).__name__}")
-            if image:
-                for path in image if isinstance(image, list) else [image]:
-                    yield event.image_result(path)
-            else:
-                yield text_reply(event, format_view(view))
+            items, mode = await prepare(event, plugin="btk", view=view, text=lambda: format_view(view),
+                                        plain=plain, kinds=("compute", "compare", "scan"), render_fn=render)
+            for item in items:
+                yield item
             hd2_log("done", plugin="btk", group=getattr(event.message_obj, "group_id", ""),
                     user=event.get_sender_id(), cost=time.monotonic() - started,
-                    output_mode="image" if image else "text")
+                    output_mode=mode)
         except Exception as error:
             logger.warning(f"[HD2-BTK] {type(error).__name__}: {error}")
             hd2_log("failed", plugin="btk", detail=type(error).__name__,

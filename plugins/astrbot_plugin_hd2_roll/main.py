@@ -33,8 +33,8 @@ class Hd2RollPlugin(Star):
         try:
             result=await blocking(draw,"pure" if args else "assessment")
             text=format_result(result)
-            items,mode=await prepare(event,plugin="roll",view={},text=text,plain=plain,
-                                     render_fn=lambda _view: render(result))
+            items,mode=await prepare(event,plugin="roll",view=result,text=text,plain=plain,
+                                     render_fn=render)
             for item in items:
                 yield item
             hd2_log("generated",plugin="roll",group=getattr(event.message_obj,"group_id",""),

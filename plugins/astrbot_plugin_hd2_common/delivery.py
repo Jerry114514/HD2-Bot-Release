@@ -6,6 +6,8 @@
 """
 from __future__ import annotations
 
+from collections.abc import Callable
+
 from astrbot.api import logger
 
 from astrbot_plugin_hd2_common.diagnostics import hd2_log
@@ -23,14 +25,14 @@ def image_paths(image):
     return [str(image)]
 
 
-async def prepare(event, *, plugin: str, view, text: str, plain: bool = False,
+async def prepare(event, *, plugin: str, view, text: str | Callable[[], str], plain: bool = False,
                   kinds=None, render_fn=None):
     """按 plain / kind / 渲染结果返回 ``(待发送条目, 方式)``。
 
     调用方统一 ``items, mode = await prepare(...)`` 后逐条 ``yield``，
     再按 ``mode`` 记录 ``output_mode`` 埋点。
     """
-    kind = view.get("kind") if isinstance(view, dict) else None
+    kind = view.get("kind") if isinstance(view, dict) else getattr(view, "kind", None)
     want_image = bool(render_fn) and not plain and (kinds is None or kind in kinds)
     image = None
     if want_image:
@@ -38,8 +40,10 @@ async def prepare(event, *, plugin: str, view, text: str, plain: bool = False,
             image = await blocking(render_fn, view)
         except Exception as error:  # 图片失败绝不能吞掉内容
             logger.warning(f"[HD2] {plugin} 图片不可用，回退文字：{type(error).__name__}")
-            hd2_log("fallback", plugin=plugin, detail=type(error).__name__)
+            hd2_log("fallback", plugin=plugin, detail=type(error).__name__,
+                    group=getattr(getattr(event, "message_obj", None), "group_id", ""),
+                    user=event.get_sender_id() if hasattr(event, "get_sender_id") else "")
     paths = image_paths(image)
     if paths:
         return [event.image_result(path) for path in paths], "image"
-    return [text_reply(event, text)], "text"
+    return [text_reply(event, text() if callable(text) else text)], "text"

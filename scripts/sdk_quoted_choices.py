@@ -108,7 +108,7 @@ async def check_quoted_choices(modules, scheduler, Event, sandbox):
                     count += 1
                     assert event.is_stopped() and len(outbox) == before + 1, (platform, private, text, outbox)
                     payload = outbox[str(seq[0])]
-                    body = payload.get("content") or "".join(
+                    body = payload.get("content") or (payload.get("markdown") or {}).get("content") or "".join(
                         p["data"].get("text", "") for p in payload.get("message", []))
                     if contains:
                         assert contains in body, (platform, private, text, body)

@@ -36,6 +36,30 @@ class SearchTests(unittest.TestCase):
     def setUp(self):
         wiki._resolutions.clear()
 
+    def test_scorcher_short_name_skips_paint_and_uses_verified_page(self):
+        with patch.object(wiki, "_page_query", return_value=pages(page("PLAS-1 焦土",4372))) as fetch, \
+             patch.object(wiki, "_wiki_get", side_effect=AssertionError("unexpected full-text search")):
+            result = wiki.wiki_lookup("焦土", False)
+        self.assertEqual((result["status"], result["title"], result["pageid"]), ("resolved", "PLAS-1 焦土", 4372))
+        self.assertEqual(fetch.call_args.args[0], "PLAS-1 焦土")
+
+    def test_shared_short_name_stays_a_menu(self):
+        entries = [{"title": model + " 焦土", "pageid": i, "aliases": [], "verified": True, "scope":"HD2"}
+                   for i, model in enumerate(("PLAS-1", "PLAS-9"), 1)]
+        with patch.object(wiki, "catalogue", return_value={**EMPTY, "entries": entries}), \
+             patch.object(wiki, "_wiki_get", side_effect=AssertionError("ambiguous model")):
+            result = wiki.wiki_lookup("焦土", False)
+        self.assertEqual(result["status"], "ambiguous")
+        self.assertEqual({r["pageid"] for r in result["candidates"]}, {1, 2})
+
+    def test_confirmed_page_network_failure_provides_source(self):
+        with patch.object(wiki, "_page_query", side_effect=TimeoutError("timeout")):
+            result = wiki.wiki_lookup("焦土", False)
+        self.assertEqual((result["status"], result["title"], result["candidates"]),
+                         ("unavailable", "PLAS-1 焦土", []))
+        self.assertIn(result["url"], wiki.format_text(result))
+        self.assertIn("/wiki/", result["url"])
+
     def test_changed_catalogue_identity_and_conflicting_redirect_do_not_resolve(self):
         known={"schema":1,"version":"fixture","entries":[{"title":"AR-23 解放者","pageid":1,"aliases":["AR23"],"verified":True,"scope":"HD2"}]}
         with patch.object(wiki,"catalogue",return_value=known),patch.object(wiki,"_wiki_get",return_value=pages(page(pid=9))):
@@ -228,8 +252,8 @@ class SearchTests(unittest.TestCase):
             self.assertNotEqual(first,second);self.assertNotEqual(first,third)
             self.assertIsInstance(third,str)
             with wiki_card.Image.open(third) as img:self.assertGreater(img.height,1000)
-            value['tables']=[{'section':'长表','title':'分页','rows':[['重复列头','数值','来源','备注']]+[['长单元格测试'*10]*4 for _ in range(25)],
-                              'headers':[[True]*4]+[[False]*4 for _ in range(25)]}]
+            value['tables']=[{'section':'长表','title':'分页','rows':[['重复列头','数值','来源','备注']]+[['长单元格测试'*10]*4 for _ in range(75)],
+                              'headers':[[True]*4]+[[False]*4 for _ in range(75)]}]
             labels=[]; original=wiki_card.ImageDraw.ImageDraw.text
             def record(draw,xy,label,*a,**kw):
                 labels.append(str(label));return original(draw,xy,label,*a,**kw)
@@ -240,7 +264,7 @@ class SearchTests(unittest.TestCase):
             # 2026-11 全量渲染 + 多页合并：内容超高时合并为宽图（分区自左向右），高度收敛
             with wiki_card.Image.open(rendered) as img:
                 self.assertGreater(img.width,wiki_card.W)
-                self.assertLess(img.height,2400)
+                self.assertLess(img.height, wiki_card.WIKI_COLUMN_HEIGHT + 160)
 
     def test_wiki_thumb_alpha_is_composited_on_card_background(self):
         with tempfile.TemporaryDirectory() as temp:

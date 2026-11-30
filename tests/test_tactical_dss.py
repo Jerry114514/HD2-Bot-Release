@@ -12,7 +12,7 @@ from test_core import ROOT, snapshot  # noqa: F401
 from PIL import Image, ImageDraw
 
 from astrbot_plugin_hd2_common import commands, data, tactical
-from astrbot_plugin_hd2_war_report import report_card
+from astrbot_plugin_hd2_war_report import station_card, planet_card
 
 
 def dss_variables():
@@ -187,14 +187,14 @@ class TacticalObjectiveTest(unittest.TestCase):
 class DssParityTest(unittest.TestCase):
     def test_cooldown_tone_is_red(self):
         self.assertEqual(
-            report_card._dss_action_tone({"is_cooldown": True}),
-            report_card.RED,
+            station_card._dss_action_tone({"is_cooldown": True}),
+            station_card.RED,
         )
         self.assertEqual(
-            report_card._dss_action_tone({"is_active": True}),
-            report_card.GREEN,
+            station_card._dss_action_tone({"is_active": True}),
+            station_card.GREEN,
         )
-        self.assertEqual(report_card._dss_action_tone({}), report_card.GOLD)
+        self.assertEqual(station_card._dss_action_tone({}), station_card.GOLD)
 
     def test_models_use_runtime_action_fields_and_catalog_descriptions(self):
         models = data.dss_action_models(dss_document()["dss"], dss_variables())
@@ -231,18 +231,18 @@ class DssParityTest(unittest.TestCase):
         variables = dss_variables()
 
         def get_site(url, *args, **kwargs):
-            if url == report_card.DATA_URL:
+            if url == station_card.DATA_URL:
                 return dss_document()
             return variables
 
         with tempfile.TemporaryDirectory() as temp, \
-             patch.object(report_card, "_site_get", side_effect=get_site), \
-             patch.object(report_card, "_starmap_cn_map", return_value={}), \
+             patch.object(station_card, "_site_get", side_effect=get_site), \
+             patch.object(station_card, "_starmap_cn_map", return_value={}), \
              patch.object(ImageDraw.ImageDraw, "text", text_hook):
-            path = report_card.render_dss_card(temp)
+            path = station_card.render_dss_card(temp)
             self.assertTrue(path and Path(path).is_file())
             with Image.open(path) as image:
-                self.assertEqual(image.width, report_card.W)
+                self.assertEqual(image.width, station_card.W)
                 self.assertLessEqual(image.height, 3200)
 
         rendered = "\n".join(labels)
@@ -282,16 +282,16 @@ class DssParityTest(unittest.TestCase):
         }]
         with tempfile.TemporaryDirectory() as temp, \
              data.snapshot_scope(doc), \
-             patch.object(report_card, "_starmap_cn_map", return_value={}), \
-             patch.object(report_card, "_planet_intel", return_value=({}, {})), \
-             patch.object(report_card, "_sector_maps", return_value={}), \
-             patch.object(report_card, "_planet_icon_file", return_value=None), \
-             patch.object(report_card, "_biome_landscape", return_value=None), \
-             patch.object(report_card, "_planet_biome_name", return_value="Test Biome"), \
-             patch.object(report_card, "_region_tables", return_value=({}, {})), \
-             patch.object(report_card.tactical, "compute_for", return_value=objectives), \
+             patch.object(planet_card, "_starmap_cn_map", return_value={}), \
+             patch.object(planet_card, "_planet_intel", return_value=({}, {})), \
+             patch.object(planet_card, "_sector_maps", return_value={}), \
+             patch.object(planet_card, "_planet_icon_file", return_value=None), \
+             patch.object(planet_card, "_biome_landscape", return_value=None), \
+             patch.object(planet_card, "_planet_biome_name", return_value="Test Biome"), \
+             patch.object(planet_card, "_region_tables", return_value=({}, {})), \
+             patch.object(planet_card.tactical, "compute_for", return_value=objectives), \
              patch.object(ImageDraw.ImageDraw, "text", text_hook):
-            path = report_card.render_planet_card("X-45", title_cn="X-45", out_dir=temp)
+            path = planet_card.render_planet_card("X-45", title_cn="X-45", out_dir=temp)
             self.assertTrue(path and Path(path).is_file())
 
         rendered = "\n".join(labels)

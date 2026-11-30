@@ -2,7 +2,7 @@
 """astrbot_plugin_hd2_lookup —— /帮助 作战手册（原 /查表 功能已移除）
 
 现在本插件只负责 /帮助 /help：输出黑金 HUD 作战手册图片卡
-（渲染器复用 astrbot_plugin_hd2_war_report.report_card 的 HELP_SECTIONS 同源数据）。
+（渲染器复用 astrbot_plugin_hd2_common.help_card 的 HELP_SECTIONS 同源数据）。
 渲染失败回退顺序：代码同源纯文本 -> tables/群使用说明.txt。
 
 路径来源：hd2_config（项目根 config.json），可用环境变量 HD2_PROJECT_DIR 指定项目根。
@@ -10,6 +10,7 @@
 import io
 import time
 
+from astrbot_plugin_hd2_common.delivery import prepare
 from astrbot.api import logger
 from astrbot.api.event import AstrMessageEvent, filter
 from astrbot.api.star import Context, Star
@@ -32,7 +33,7 @@ _PLUGINS_PARENT = _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))
 if _PLUGINS_PARENT and _PLUGINS_PARENT not in _sys.path:
     _sys.path.insert(0, _PLUGINS_PARENT)
 try:
-    from astrbot_plugin_hd2_war_report.report_card import (
+    from astrbot_plugin_hd2_common.help_card import (
         render_help_card as _render_help_card,
         build_help_text as _build_help_text,
     )
@@ -115,26 +116,21 @@ class Hd2LookupPlugin(Star):
         _t0 = time.time()
         _log("matched", plugin="lookup", text=text, group=_gid(event), user=_uid(event), name=_uname(event))
         # 作战手册：图片卡优先；文本回退：代码同源文案 -> 群使用说明.txt
-        img_path = None
-        if _render_help_card and not plain:
-            try:
-                img_path = await blocking(_render_help_card)
-            except Exception as e:
-                logger.warning(f"[HD2] 帮助卡渲染失败，回退文本: {e}")
-                img_path = None
-        if img_path:
-            yield event.image_result(img_path)
-            _log("done", plugin="lookup", text=text, group=_gid(event), user=_uid(event), cost=time.time() - _t0, detail="help-card")
-            event.stop_event()
-            return
-        try:
+        def help_text():
             guide = _build_help_text() if _build_help_text else ""
             if not guide:
                 gpath = _os.path.join(_tables_dir(), "群使用说明.txt")
                 with io.open(gpath, encoding="utf-8") as f:
                     guide = f.read().strip()
-            yield text_reply(event, guide or "📖 暂无使用说明内容。")
-            _log("done", plugin="lookup", text=text, group=_gid(event), user=_uid(event), cost=time.time() - _t0, detail="help-text")
+            return guide or "📖 暂无使用说明内容。"
+
+        try:
+            items, mode = await prepare(event, plugin="lookup", view=None, text=help_text, plain=plain,
+                                        render_fn=(lambda _: _render_help_card()) if _render_help_card else None)
+            for item in items:
+                yield item
+            _log("done", plugin="lookup", text=text, group=_gid(event), user=_uid(event),
+                 cost=time.time() - _t0, detail="help-" + mode)
         except Exception as e:
             _log("failed", plugin="lookup", text=text, group=_gid(event), user=_uid(event), cost=time.time() - _t0, detail=str(e)[:150])
             yield text_reply(event, _errors.friendly("help", e) if _errors else f"⚠️ 读取使用说明失败：{e}")

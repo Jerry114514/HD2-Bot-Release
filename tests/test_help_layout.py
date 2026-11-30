@@ -3,13 +3,15 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
+from PIL import Image, ImageDraw
+
 from framework import install
 
 install()
 
 from test_core import ROOT  # noqa: F401  (adds project root and plugins to sys.path)
 
-from astrbot_plugin_hd2_war_report import report_card as card
+from astrbot_plugin_hd2_common import help_card as card
 
 
 class HelpLayoutTests(unittest.TestCase):
@@ -25,18 +27,18 @@ class HelpLayoutTests(unittest.TestCase):
 
     def test_help_card_wraps_long_commands_and_descriptions(self):
         captured = []
-        original = card.ImageDraw.ImageDraw.text
+        original = ImageDraw.ImageDraw.text
 
         def text_hook(draw, xy, value, *args, **kwargs):
             captured.append((str(value), xy))
             return original(draw, xy, value, *args, **kwargs)
 
         with tempfile.TemporaryDirectory() as temp, \
-             patch.object(card.ImageDraw.ImageDraw, "text", text_hook):
+             patch.object(ImageDraw.ImageDraw, "text", text_hook):
             path = card.render_help_card(temp)
             paths = path if isinstance(path, list) else [path]
             self.assertTrue(paths and all(Path(item).is_file() for item in paths))
-            with card.Image.open(paths[0]) as image:
+            with Image.open(paths[0]) as image:
                 self.assertEqual(image.width, card.W)
         lines = [value for value, _xy in captured]
         self.assertIn("BTK 可选参数", lines)

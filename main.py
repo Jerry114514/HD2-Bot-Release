@@ -40,7 +40,7 @@ from astrbot_plugin_hd2_roll.main import Hd2RollPlugin
 from astrbot_plugin_hd2_variant_query.main import Hd2VariantQueryPlugin
 from astrbot_plugin_hd2_war_report.main import Hd2WarReportPlugin
 from astrbot_plugin_hd2_welcome.main import Hd2WelcomePlugin
-from astrbot_plugin_hd2_wiki.main import Hd2WikiPlugin
+from astrbot_plugin_hd2_wiki.main import Hd2WikiPlugin, wiki_button_handler
 
 __all__ = ["Hd2SuitePlugin"]
 
@@ -126,7 +126,7 @@ class Hd2SuitePlugin(Star):
         async for reply in self._wiki.keyword_trigger(event):
             yield reply
 
-    @filter.button_action()
+    @wiki_button_handler
     @request_scope
     async def suite_wiki_button(self, event: AstrMessageEvent):
         async for reply in self._wiki.on_button_action(event):
