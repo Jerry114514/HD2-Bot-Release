@@ -12,7 +12,7 @@ from test_core import ROOT  # noqa: F401  (adds project root and plugins to sys.
 from PIL import Image, ImageDraw
 
 from astrbot_plugin_hd2_common import commands, data, orders
-from astrbot_plugin_hd2_war_report import report_card
+from astrbot_plugin_hd2_war_report import order_cards as report_card
 
 
 def major_order_document():

@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from PIL import Image, ImageOps
+from astrbot_plugin_hd2_common.ui.typography import measure
 
 from astrbot_plugin_hd2_common.ui.layout import Canvas, ellipsize
 from astrbot_plugin_hd2_common.ui.tokens import (
@@ -42,42 +43,32 @@ def icon_slot(c: Canvas, x, y, size, path=None, fallback: str = "",
 def table(c: Canvas, headers, rows, widths, row_h: int = 46, header_h: int = 30,
           zebra: bool = True, aligns=None):
     """轻表：列宽按比例分配，首列左对齐，其余默认右对齐；返回总高。"""
-    total_w = c.width - c.pad * 2
-    scale = total_w / float(sum(widths))
+    start = c.y
+    scale = (c.width - 2 * c.pad) / sum(widths)
     cols = [w * scale for w in widths]
-    aligns = aligns or (["left"] + ["right"] * (len(headers) - 1))
-    self_x = c.pad
-    x0 = self_x
-    c._ensure(header_h + row_h * len(rows))
-    y = c.y
-    xx = x0
-    for i, head in enumerate(headers):
-        if aligns[i] == "left":
-            c.dr.text((xx + 10, y + 8), head, font=F(11, True), fill=MUTE)
-        else:
-            hw = c.text_w(head, F(11, True))
-            c.dr.text((xx + cols[i] - 10 - hw, y + 8), head, font=F(11, True), fill=MUTE)
-        xx += cols[i]
-    c.dr.line([(x0, y + header_h - 6), (x0 + total_w, y + header_h - 6)], fill=LINE2)
-    yy = y + header_h
-    for r, row in enumerate(rows):
-        if zebra and r % 2 == 1:
-            c.dr.rectangle([x0, yy, x0 + total_w, yy + row_h], fill=WELL)
-        xx = x0
-        for i, cell in enumerate(row):
-            font = F(14, True) if i == 0 else F(14)
-            max_w = cols[i] - 20
-            text = ellipsize(c.dr, str(cell), font, max_w)
-            if aligns[i] == "left":
-                c.dr.text((xx + 10, yy + (row_h - c.line_h(font)) // 2 - 1), text, font=font, fill=TEXT)
-            else:
-                tw = c.text_w(text, font)
-                c.dr.text((xx + cols[i] - 10 - tw, yy + (row_h - c.line_h(font)) // 2 - 1),
-                          text, font=font, fill=TEXT)
-            xx += cols[i]
-        yy += row_h
-    c.y = yy + 8
-    return header_h + row_h * len(rows) + 8
+    aligns = aligns or ["left"] + ["right"] * (len(headers) - 1)
+    for index, values in enumerate([headers, *rows]):
+        cells = []
+        for col, value in enumerate(values):
+            text, color = value if isinstance(value, tuple) else (value, None)
+            font = F(15, True) if not index else F(17, col == 0)
+            cells.append((measure(c.dr, str(text), font, cols[col] - 20), color))
+        height = max(header_h if not index else row_h,
+                     max((block.height for block, _ in cells), default=0) + 16)
+        c._ensure(height)
+        if zebra and index % 2:
+            c.dr.rectangle((c.pad, c.y, c.width - c.pad, c.y + height), fill=CARD)
+        x = c.pad
+        for col, (block, color) in enumerate(cells):
+            y = c.y + (height - block.height) // 2
+            block.draw(c.dr, x + 10, y, color or (DIM if not index else TEXT),
+                       align=aligns[col], width=cols[col] - 20)
+            x += cols[col]
+        c.y += height
+        if not index:
+            c.dr.line((c.pad, c.y, c.width - c.pad, c.y), fill=LINE2)
+    c.gap(8)
+    return c.y - start
 
 
 def timeline(c: Canvas, items, dot_color=CYAN, headline_w_ratio: float = 0.32):

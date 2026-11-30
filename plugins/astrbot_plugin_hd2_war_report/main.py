@@ -4,6 +4,7 @@ import os
 import sys
 import time
 
+from astrbot_plugin_hd2_common.delivery import prepare
 from astrbot.api import logger
 from astrbot.api.event import AstrMessageEvent, filter
 try:
@@ -114,19 +115,11 @@ class Hd2WarReportPlugin(Star):
                         getattr(event, "unified_msg_origin", ""),
                         view.document.get("_issue_revision"),
                     )
-                images = None
-                if not plain:
-                    try:
-                        images = await blocking(commands.render_result, view)
-                    except Exception as error:
-                        logger.warning(f"[HD2] 图片不可用，使用同快照文字：{type(error).__name__}")
-                        _log("degraded", plugin="war_report", detail="图片不可用，沿用同一结果", **fields)
-                if images:
-                    for path in images if isinstance(images, list) else [images]:
-                        yield event.image_result(path)
-                else:
-                    yield text_reply(event, view.text)
-                _log("generated", plugin="war_report", output_mode="image" if images else "text",
+                items, mode = await prepare(event, plugin="war_report", view=view, text=view.text,
+                                            plain=plain, render_fn=commands.render_result)
+                for item in items:
+                    yield item
+                _log("generated", plugin="war_report", output_mode=mode,
                      source=(view.document.get("_hd2") or {}).get("source", ""),data_version=view.document.get("fetchedAt", ""),
                      source_time=view.document.get("fetchedAt"), stale=(view.document.get("_hd2") or {}).get("stale"),
                      cost=time.monotonic() - begin, **fields)

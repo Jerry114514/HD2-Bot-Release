@@ -10,7 +10,7 @@ import framework
 framework.install()
 
 from astrbot_plugin_hd2_common import data  # noqa: E402
-from astrbot_plugin_hd2_war_report import report_card as card  # noqa: E402
+from astrbot_plugin_hd2_war_report import planet_card as card  # noqa: E402
 from test_core import snapshot  # noqa: E402
 
 

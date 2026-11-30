@@ -318,6 +318,9 @@ class ChoiceStore:
             return Action("busy", menu)
         candidates = (menu.value or {}).get("candidates") or []
         total = len(candidates)
+        if kind == "cancel":
+            self.discard(menu)
+            return Action("cancelled", menu)
         if kind == "page":
             target = data.get("page")
             if not isinstance(target, int) or isinstance(target, bool) or target < 0 or target * PAGE_SIZE >= total:

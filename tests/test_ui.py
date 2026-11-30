@@ -8,7 +8,7 @@ from test_core import ROOT  # noqa: F401  (adds project root and plugins to sys.
 
 from PIL import Image, ImageDraw
 
-from astrbot_plugin_hd2_common.ui import layout, pages
+from astrbot_plugin_hd2_common.ui import layout, pages, typography
 from astrbot_plugin_hd2_common.ui import tokens as T
 
 
@@ -25,9 +25,32 @@ class WrapTests(unittest.TestCase):
 
     def test_wrap_never_splits_percent_or_word(self):
         lines = layout.wrap_runs(self.dr, [("进度 50% 达成 AR-23", None)], self.font, 70)
-        text = "".join("".join(tok for tok, _ in line) for line in lines)
-        self.assertIn("50%", text)
-        self.assertIn("AR-23", text)
+        texts = ["".join(tok for tok, _ in line) for line in lines]
+        self.assertTrue(any("50%" in line for line in texts))
+        self.assertTrue(any("AR-23" in line for line in texts))
+
+    def test_mixed_fonts_measure_the_actual_ink_and_preserve_word_boundaries(self):
+        body = T.F(19)
+        bold = T.F(19, True)
+        runs = [("请观察 PL", False), ("AS-1", True), (" 的 50%/h。\n\n更多：", False),
+                ("x" * 57, True)]
+        width = 119
+        block = typography.measure(self.dr, runs, body, width, font_for=lambda style: bold if style else body,
+                                   color_for=lambda _: None)
+        lines = ["".join(p[0] for p in parts) for _, parts in block.lines]
+        self.assertTrue(any("PLAS-1" in line for line in lines))
+        self.assertTrue(any("50%/h。" in line for line in lines))
+        self.assertEqual("".join(lines).count("x"), 57)
+        self.assertFalse(any(line.startswith("。") for line in lines))
+        for baseline, parts in block.lines:
+            self.assertLessEqual(sum(p[3] for p in parts), width)
+            for text, font, _, _ in parts:
+                bbox = self.dr.textbbox((0, baseline), text, font=font, anchor="ls")
+                self.assertGreaterEqual(bbox[1], 0)
+                self.assertLessEqual(bbox[3], block.height)
+        idx = next(i for i, line in enumerate(lines) if line.startswith("更多"))
+        baselines = [b for b, _ in block.lines]
+        self.assertGreater(baselines[idx] - baselines[idx-1], baselines[-1] - baselines[-2])
 
     def test_ellipsize_stays_within_width(self):
         out = layout.ellipsize(self.dr, "超长中文名称测试文本", self.font, 40)

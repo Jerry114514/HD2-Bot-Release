@@ -8,13 +8,9 @@ from astrbot.api import logger
 from astrbot.api.event import filter
 from astrbot.api.star import Star
 try:
-    from astrbot.api.event import MessageChain
-except Exception:
-    MessageChain = None
-try:
-    from astrbot.api.message_components import ActionRow, Button, Image
-except Exception:
-    ActionRow = Button = Image = None
+    from astrbot.api.message_components import ActionRow, Button
+except ImportError:  # AstrBot 4.29.3 supports numbered text replies.
+    ActionRow = Button = None
 from astrbot_plugin_hd2_common.commands import parse_event
 from astrbot_plugin_hd2_common import errors
 from astrbot_plugin_hd2_common.data import setting
@@ -52,14 +48,10 @@ def _button_allowed(event):
 
 
 def _tag_menu_text(text, tag):
-    """Put the menu tag on the first *content* line, keeping a code fence intact."""
-    if text.startswith("```\n"):
-        lines = text.split("\n")
-        if len(lines) > 1:
-            lines[1] = f"{lines[1]} 〔菜单 {tag}〕"
-            return "\n".join(lines)
-    title, newline, body = text.partition("\n")
-    return f"{title} 〔菜单 {tag}〕{newline}{body}"
+    """Keep the quote identifier on a separate line so a mobile code block fits."""
+    body, fence, tail = text.rpartition("\n```")
+    marker = f"〔菜单 {tag}〕"
+    return f"{body}\n{marker}{fence}{tail}" if fence else f"{text}\n{marker}"
 
 
 def _build_menu_buttons(menu):
@@ -88,8 +80,8 @@ def _build_menu_buttons(menu):
         ActionRow(buttons=number_buttons[offset:offset + 5], action_timeout=TTL)
         for offset in range(0, len(number_buttons), 5)
     ]
+    nav = []
     if page_count > 1:
-        nav = []
         if menu.page > 0:
             nav.append(Button(
                 id=f"hd2_wiki:page:{menu.tag}:prev",
@@ -108,9 +100,17 @@ def _build_menu_buttons(menu):
                 ),
                 style=Button.Style.DEFAULT,
             ))
-        if nav:
-            rows.append(ActionRow(buttons=nav, action_timeout=TTL))
+    nav.append(Button(id=f"hd2_wiki:cancel:{menu.tag}", label="取消",
+                      action=Button.CallbackAction(data={"kind": "cancel", "tag": menu.tag,
+                                                         "owner": owner_id})))
+    rows.append(ActionRow(buttons=nav, action_timeout=TTL))
     return rows
+
+
+def wiki_button_handler(fn):
+    """Register an interaction handler on SDKs that support inline buttons."""
+    register = getattr(filter, "button_action", None)
+    return register()(fn) if register is not None else fn
 
 
 def render(keyword, value):
@@ -308,22 +308,15 @@ class Hd2WikiPlugin(Star):
             return
         try:
             is_official = event.get_platform_name() in OFFICIAL
-            prompt = format_text(
-                menu.value,
-                choice_page=menu.page,
-                official=is_official,
-                markdown=is_official,
-                compact=True,
-            )
+            rows = _build_menu_buttons(menu) if is_official and not menu.plain else []
+            prompt = format_text(menu.value, choice_page=menu.page, official=is_official,
+                                 markdown=bool(rows), compact=True)
             if is_official:
                 prompt = _tag_menu_text(prompt, menu.tag)
+            prompt += "\n直接回复编号，或回复“取消”。"
+            if rows:
                 result = event.plain_result(prompt).use_t2i(False).use_markdown(True)
-                rows = _build_menu_buttons(menu)
-                if rows and hasattr(result, "chain"):
-                    result.chain.extend(rows)
-                elif not rows:
-                    prompt += "\n（当前通道不显示按钮时，直接回复编号即可）"
-                    result = event.plain_result(prompt).use_t2i(False).use_markdown(True)
+                result.chain.extend(rows)
             else:
                 result = text_reply(event, prompt)
             with capture_menu_receipts(event, result) as receipts:
@@ -340,25 +333,33 @@ class Hd2WikiPlugin(Star):
                 choices.discard(menu)
 
     async def _send_interaction_images(self, event, images):
-        """QQ Official Interaction replies drop media; deliver via context session push."""
-        if self.context is None or not hasattr(self.context, "send_message"):
+        """QQ 4.29.4 ignores Image components on clicks. Reply with the click's event ID."""
+        source = event.message_obj.raw_message
+        event_id = getattr(source, "event_id", None)
+        upload = getattr(event, "upload_group_and_c2c_media", None)
+        if not event_id or not callable(upload):
             return False
-        if MessageChain is None or Image is None:
+        scene = getattr(source, "scene", "")
+        if scene == "group" and getattr(source, "group_openid", None):
+            recipient = {"group_openid": source.group_openid}
+            post = event.bot.api.post_group_message
+        elif scene == "c2c" and getattr(source, "user_openid", None):
+            recipient = {"openid": source.user_openid}
+            post = event.bot.api.post_c2c_message
+        else:
             return False
-        origin = getattr(event, "unified_msg_origin", None)
-        if not origin:
-            return False
-        paths = images if isinstance(images, list) else [images]
-        comps = [
-            Image.fromFileSystem(p) if hasattr(Image, "fromFileSystem") else Image(file=p)
-            for p in paths
-        ]
+        paths = images if isinstance(images, (list, tuple)) else [images]
         try:
-            sent = await self.context.send_message(origin, MessageChain(comps))
-            return bool(sent)
+            for seq, path in enumerate(paths, 1):
+                media = await upload(str(path), file_type=1, srv_send_msg=False, **recipient)
+                receipt = await post(**recipient, event_id=event_id, msg_seq=seq, msg_type=7,
+                                     media={"file_info": media["file_info"]})
+                if not receipt:
+                    return False
         except Exception as error:
-            logger.warning(f"[HD2] 按钮交互图片投递失败，回退文字：{type(error).__name__}: {error}")
+            logger.warning(f"[HD2] Wiki 按钮被动回复图片失败，改发词条正文：{type(error).__name__}")
             return False
+        return True
 
     async def _lookup_and_reply(self, event, keyword, plain, menu=None, selected=None, owns_menu=False):
         try:
@@ -388,8 +389,7 @@ class Hd2WikiPlugin(Star):
                                                     timeout=60)
                 except Exception as error:
                     logger.warning(f"[HD2] Wiki图片不可用：{type(error).__name__}")
-            # 有图卡时文字只保留结果页标题（图片承载正文），无图时退回完整摘要。
-            text = format_text(value, markdown=is_official, compact=bool(images))
+            text = format_text(value)
             if menu is not None and not choices.current(menu):
                 return
             if selected is not None and value["status"] == "unavailable":
@@ -400,7 +400,7 @@ class Hd2WikiPlugin(Star):
 
             is_official_interaction = (
                 is_official
-                and type(getattr(getattr(event, "message_obj", None), "raw_message", None)).__name__ == "Interaction"
+                and getattr(event, "get_button_interaction", lambda: None)() is not None
             )
             delivered_mode = "text"
             if images:
@@ -472,7 +472,7 @@ class Hd2WikiPlugin(Star):
         ):
             yield result
 
-    @filter.button_action()
+    @wiki_button_handler
     @request_scope
     async def on_button_action(self, event):
         interaction = event.get_button_interaction() if hasattr(event, "get_button_interaction") else None
@@ -487,7 +487,7 @@ class Hd2WikiPlugin(Star):
             async for result in self._handle_action(event, action):
                 yield result
         finally:
-            if menu is not None and menu.state in ("loading", "publishing"):
+            if action.kind in ("select", "page") and menu is not None and menu.state in ("loading", "publishing"):
                 choices.discard(menu)
             event.stop_event()
 

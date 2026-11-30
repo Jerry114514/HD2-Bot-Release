@@ -17,6 +17,8 @@ class Hd2GuardPlugin(Star):
     async def guard(self, event):
         event._hd2_choice = None
         event._hd2_choices_allowed = False
+        if getattr(event, "get_button_interaction", lambda: None)() is not None:
+            return  # Button handlers validate access. A click is not a new chat message.
         raw = getattr(event.message_obj, "raw_message", None)
         if (event.get_platform_name() == "aiocqhttp" and callable(getattr(raw, "get", None))
                 and raw.get("post_type") == "notice"):
@@ -47,7 +49,8 @@ class Hd2GuardPlugin(Star):
             get_extra = getattr(event, "get_extra", None)
             handlers = get_extra("activated_handlers") if callable(get_extra) else None
             wiki_enabled = handlers is None or any(
-                h.handler_module_path.endswith("astrbot_plugin_hd2_wiki.main") for h in handlers)
+                h.handler_module_path.endswith("astrbot_plugin_hd2_wiki.main")
+                or getattr(h, "handler_name", "") == "suite_wiki" for h in handlers)
             if wiki_enabled:
                 event._hd2_choice = choices.handle(event)
             else:

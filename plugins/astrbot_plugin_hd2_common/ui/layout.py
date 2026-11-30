@@ -6,40 +6,35 @@
 """
 from __future__ import annotations
 
-import re
 from datetime import datetime
 
-from PIL import Image, ImageDraw
-
 from astrbot_plugin_hd2_common.ui.tokens import (
-    AMBER, AMBER_BG, AMBER_DIM, BG, BRASS, CARD, CARD2, CYAN, CYAN_BG, DIM, F, GUTTER,
-    GREEN, LINE, LINE2, MUTE, PAD, RADIUS, RED, TALL, TEXT, W, WELL,
+    AMBER,
+    AMBER_BG,
+    BG,
+    CARD,
+    CARD2,
+    CYAN,
+    CYAN_BG,
+    DIM,
+    GREEN,
+    GUTTER,
+    LINE,
+    LINE2,
+    MUTE,
+    PAD,
+    RADIUS,
+    RED,
+    TALL,
+    TEXT,
+    WELL,
+    F,
+    W,
 )
-
-_WORD = re.compile(r"[A-Za-z0-9]+(?:[%‰.,:+\-/][A-Za-z0-9]+)*[%‰]?")
-
-
-def tokens(text: str) -> list[str]:
-    """把文本切成不可再拆的最小单元（英文词/数字/百分比整体，中文逐字）。"""
-    out: list[str] = []
-    i, n = 0, len(text)
-    while i < n:
-        ch = text[i]
-        if ch in "\r":
-            i += 1
-            continue
-        if ch == "\n":
-            out.append("\n")
-            i += 1
-            continue
-        m = _WORD.match(text, i)
-        if m:
-            out.append(m.group(0))
-            i = m.end()
-            continue
-        out.append(ch)
-        i += 1
-    return out
+from astrbot_plugin_hd2_common.ui.typography import measure
+from astrbot_plugin_hd2_common.ui.typography import tokens as tokens
+from astrbot_plugin_hd2_common.ui.typography import wrap_runs as wrap_runs
+from PIL import Image, ImageDraw
 
 
 def ellipsize(dr, text, font, max_w: float, ellipsis: str = "…") -> str:
@@ -60,56 +55,18 @@ def ellipsize(dr, text, font, max_w: float, ellipsis: str = "…") -> str:
     return text[:lo].rstrip() + ellipsis
 
 
-def wrap_runs(dr, runs, font, max_w: float) -> list[list[tuple[str, object]]]:
-    """按像素宽度折行；英文词与 ``50%`` 这类数值不跨行拆断。"""
-    lines: list[list[tuple[str, object]]] = []
-    cur: list[tuple[str, object]] = []
-    cur_w = 0.0
-    pending_space = False
-
-    def flush():
-        nonlocal cur, cur_w
-        if cur:
-            lines.append(cur)
-        cur, cur_w = [], 0.0
-
-    for text, style in runs:
-        for tok in tokens(str(text or "")):
-            if tok == "\n":
-                flush()
-                pending_space = False
-                continue
-            if tok.isspace() and tok != "\n":
-                pending_space = True
-                continue
-            tw = dr.textlength(tok, font=font)
-            lead = " " if pending_space and cur else ""
-            pending_space = False
-            if tw > max_w and not cur:          # 单元本身超宽 → 逐字硬切
-                for ch in tok:
-                    cw = dr.textlength(ch, font=font)
-                    if cur and cur_w + cw > max_w:
-                        flush()
-                    if cur and cur[-1][0] and cur[-1][1] == style:
-                        cur[-1] = (cur[-1][0] + ch, style)
-                    else:
-                        cur.append((ch, style))
-                    cur_w += cw
-                continue
-            if cur and cur_w + tw + dr.textlength(lead, font=font) > max_w:
-                flush()
-                lead = ""
-            if lead:
-                if cur:
-                    cur[-1] = (cur[-1][0] + lead, cur[-1][1])
-                cur_w += dr.textlength(lead, font=font)
-            if cur and cur[-1][1] == style:
-                cur[-1] = (cur[-1][0] + tok, style)
-            else:
-                cur.append((tok, style))
-            cur_w += tw
-    flush()
-    return lines
+def draw_header(draw, width, pad, title, subtitle="", right="", right2="", show_time=True):
+    height = 92
+    draw.rectangle((0, 0, width, height), fill=WELL)
+    draw.rectangle((pad, 25, pad + 5, 65), fill=AMBER)
+    draw.text((pad + 18, 12), title, font=F(32, True), fill=TEXT)
+    draw.text((pad + 20, 57), subtitle, font=F(13), fill=CYAN)
+    if show_time:
+        draw.text((width - pad, 19), "生成 " + datetime.now().strftime("%Y-%m-%d %H:%M"),
+                  font=F(13), fill=DIM, anchor="ra")
+    draw.text((width - pad, 52), right or right2 or "真理部 · MOT", font=F(13), fill=MUTE, anchor="ra")
+    draw.line((pad, height, width - pad, height), fill=LINE2)
+    return height + 18
 
 
 class Canvas:
@@ -155,33 +112,13 @@ class Canvas:
         tw = self.text_w(text, font)
         bg = bg if bg is not None else (30, 34, 42)
         self.dr.rounded_rectangle([x, y, x + tw + pad_x * 2, y + h], radius=h // 2, fill=bg)
-        self.dr.text((x + pad_x, y + (h - self.line_h(font)) // 2 - 1), text, font=font, fill=color)
+        self.dr.text((x + pad_x, y + h / 2), text, font=font, fill=color, anchor="lm")
         return tw + pad_x * 2
 
     # ── 结构 ──────────────────────────────────────────
     def header(self, title, en="", right="", right2="", show_time=True):
-        h = 84
-        self.dr.rectangle([0, 0, self.width, h], fill=WELL)
-        for x in range(-h, self.width, 28):        # 45° 细斜纹
-            self.dr.line([(x, h), (x + h, 0)], fill=(245, 197, 24, 16), width=1)
-        self.dr.rectangle([0, 0, 5, h], fill=AMBER)
-        title_font = F(30, True)
-        self.dr.text((self.pad, 20), title, font=title_font, fill=TEXT)
-        tw = self.text_w(title, title_font)
-        if en:
-            self.dr.text((self.pad + tw + 26, 32), en, font=F(11), fill=MUTE)
-        if show_time:
-            stamp = datetime.now().strftime("%Y-%m-%d %H:%M")
-            sw = self.text_w(stamp, F(12))
-            self.dr.text((self.width - self.pad - sw, 14), stamp, font=F(12), fill=MUTE)
-        line2 = right2 or "真理部 · MOT"
-        sw2 = self.text_w(line2, F(12))
-        self.dr.text((self.width - self.pad - sw2, 38), line2, font=F(12), fill=BRASS)
-        if right:
-            sw3 = self.text_w(right, F(12))
-            self.dr.text((self.width - self.pad - sw3, 62), right, font=F(12), fill=MUTE)
-        self.dr.line([(0, h), (self.width, h)], fill=LINE2)
-        self.y = h + 18
+        self._ensure(100)
+        self.y = draw_header(self.dr, self.width, self.pad, title, en, right, right2, show_time)
         return self.y
 
     def section(self, title, en="", hint=""):
@@ -196,131 +133,131 @@ class Canvas:
         if hint:
             hw = self.text_w(hint, F(12))
             self.dr.text((self.width - self.pad - hw, y + 4), hint, font=F(12), fill=MUTE)
-        self.y = y + 34
-        return 34
+        self.y = y + 40
+        return 40
 
     def heading(self, text, sub="", font_size=30, color=TEXT, sub_color=MUTE):
-        self._ensure(font_size + 20)
-        font = F(font_size, True)
-        self.dr.text((self.pad, self.y), text, font=font, fill=color)
-        th = self.line_h(font)
+        start = self.y
+        runs = [(str(text), "title")]
         if sub:
-            self.dr.text((self.pad + self.text_w(text, font) + 12, self.y + font_size // 3),
-                         sub, font=F(13), fill=sub_color)
-        self.y += th + 10
-        return th + 10
+            runs.append(("   " + str(sub), "sub"))
+        self.paragraph(runs, F(font_size, True), color,
+                       font_for=lambda style: F(13) if style == "sub" else F(font_size, True),
+                       color_for=lambda style: sub_color if style == "sub" else color)
+        self.gap(6)
+        return self.y - start
 
-    def paragraph(self, runs, font=None, color=DIM, max_w=None, line_gap=6):
-        """runs: 字符串，或 [(text, style)]；style 可为颜色或 None。"""
-        font = font or F(14)
-        max_w = max_w or (self.width - self.pad * 2)
-        if isinstance(runs, str):
-            runs = [(runs, color)]
-        lines = wrap_runs(self.dr, runs, font, max_w)
-        if not lines:
-            return 0
-        lh = self.line_h(font) + line_gap
-        self._ensure(lh * len(lines))
-        for line in lines:
-            x = self.pad
-            for text, style in line:
-                self.dr.text((x, self.y), text, font=font, fill=style or color)
-                x += self.text_w(text, font)
-            self.y += lh
-        return lh * len(lines)
+    def paragraph(self, runs, font=None, color=DIM, max_w=None, line_gap=None,
+                  font_for=None, color_for=None):
+        block = measure(self.dr, runs, font or F(18), max_w or self.width - 2 * self.pad,
+                        line_gap=line_gap, font_for=font_for, color_for=color_for)
+        self._ensure(block.height)
+        self.y = block.draw(self.dr, self.pad, self.y, color)
+        return block.height
 
     def banner(self, text, label="结论", tone="amber", font_size=17):
         palette = {"amber": (AMBER, AMBER_BG), "green": (GREEN, (16, 52, 42)),
                    "red": (RED, (58, 22, 26)), "cyan": (CYAN, CYAN_BG)}
         color, bg = palette.get(tone, palette["amber"])
-        font = F(font_size, True)
-        max_w = self.width - self.pad * 2 - 32 - (self.text_w(label, F(11, True)) + 24 if label else 0)
-        lines = wrap_runs(self.dr, [(text, TEXT)], font, max_w)
-        h = 20 + len(lines) * (self.line_h(font) + 5)
-        self._ensure(h + 12)
-        self.panel(self.pad, self.y, self.width - self.pad * 2, h, fill=bg,
-                   outline=color, accent=color)
-        x = self.pad + 16
+        label_font = F(13, True)
+        indent = self.text_w(label, label_font) + 34 if label else 0
+        x = self.pad + 16 + indent
+        block = measure(self.dr, text, F(font_size, True), self.width - self.pad - 16 - x)
+        height = 24 + max(26, block.height)
+        self._ensure(height + 14)
+        self.panel(self.pad, self.y, self.width - 2 * self.pad, height, fill=bg,
+                   outline=None, accent=color)
         if label:
-            x += self.pill(x, self.y + 9, label, color=color, bg=bg) + 12
-        yy = self.y + 10
-        for line in lines:
-            xx = x if yy == self.y + 10 else self.pad + 16 + (self.text_w(label, F(11, True)) + 34 if label else 0)
-            for text, _style in line:
-                self.dr.text((xx, yy), text, font=font, fill=TEXT)
-                xx += self.text_w(text, font)
-            yy += self.line_h(font) + 5
-        self.y += h + 14
-        return h + 14
+            self.pill(self.pad + 16, self.y + 12, label, color=color, bg=bg, font=label_font, h=26)
+        block.draw(self.dr, x, self.y + 12, TEXT)
+        self.y += height + 14
+        return height + 14
 
     def kpi(self, items, cols=3, h=92, accents=None):
         """items: [(label, value, sub)]；网格并排，返回总高。"""
-        n = len(items)
-        cols = max(1, min(cols, n))
-        gw = (self.width - self.pad * 2 - GUTTER * (cols - 1)) / cols
-        rows = (n + cols - 1) // cols
-        accents = accents or [AMBER] * n
-        self._ensure(rows * (h + GUTTER))
-        for i, (label, value, sub) in enumerate(items):
-            r, c = divmod(i, cols)
-            x = self.pad + c * (gw + GUTTER)
-            y = self.y + r * (h + GUTTER)
-            self.panel(x, y, gw, h, fill=CARD, accent=accents[i])
-            self.dr.text((x + 14, y + 10), label, font=F(11, True), fill=MUTE)
-            vf = F(26, True)
-            self.dr.text((x + 14, y + 28), ellipsize(self.dr, value, vf, gw - 28), font=vf, fill=TEXT)
-            if sub:
-                self.dr.text((x + 14, y + h - 22), ellipsize(self.dr, sub, F(11), gw - 28),
-                             font=F(11), fill=DIM)
-        used = rows * h + (rows - 1) * GUTTER
-        self.y += used + 14
-        return used + 14
+        start = self.y
+        cols = max(1, min(cols, len(items)))
+        width = (self.width - self.pad * 2 - GUTTER * (cols - 1)) // cols
+        accents = accents or [AMBER] * len(items)
+        for offset in range(0, len(items), cols):
+            row = []
+            for label, value, sub in items[offset:offset + cols]:
+                row.append([measure(self.dr, str(text), font, width - 28)
+                            for text, font in ((label, F(15)), (value, F(27, True)), (sub, F(14)))])
+            height = max(h, max(32 + sum(block.height for block in cell) for cell in row))
+            self._ensure(height)
+            for col, (label, value, sub) in enumerate(row):
+                x = self.pad + col * (width + GUTTER)
+                self.panel(x, self.y, width, height, fill=CARD, outline=None,
+                           accent=accents[offset + col])
+                top = label.draw(self.dr, x + 14, self.y + 9, DIM)
+                top = value.draw(self.dr, x + 14, top + 3, TEXT)
+                sub.draw(self.dr, x + 14, top + 4, DIM)
+            self.y += height + GUTTER
+        return self.y - start
+
+    def columns(self, left, right, gap=GUTTER):
+        """Place two independently measured columns and continue below the taller one."""
+        height = max(left.y, right.y)
+        self._ensure(height)
+        for column, x in ((left, self.pad), (right, self.pad + left.width + gap)):
+            picture, _ = column.done()
+            self.img.paste(picture, (x, self.y))
+        self.y += height + 16
+        return height + 16
 
     def rows(self, items, row_h=46, zebra=True, label_font=None, value_font=None):
         """无框行级明细：左标签，右数值；斑马纹。items: [(label, value, note|None)]"""
         label_font = label_font or F(15)
         value_font = value_font or F(15, True)
-        total = len(items) * row_h
-        self._ensure(total + 6)
+        start = self.y
+        inner = self.width - self.pad * 2 - 22
         for i, item in enumerate(items):
-            label, value = item[0], item[1]
+            label, value = item[:2]
             note = item[2] if len(item) > 2 else None
-            y = self.y + i * row_h
-            if zebra and i % 2 == 1:
-                self.dr.rectangle([self.pad, y, self.width - self.pad, y + row_h], fill=WELL)
-            self.dr.text((self.pad + 10, y + (row_h - self.line_h(label_font)) // 2 - 1),
-                         ellipsize(self.dr, label, label_font, (self.width - self.pad * 2) * 0.45),
-                         font=label_font, fill=TEXT)
-            vw = self.text_w(value, value_font)
-            self.dr.text((self.width - self.pad - 12 - vw, y + (row_h - self.line_h(value_font)) // 2 - 1),
-                         value, font=value_font, fill=TEXT)
-            if note:
-                nw = self.text_w(note, F(11))
-                self.dr.text((self.width - self.pad - 12 - vw - nw - 10,
-                              y + (row_h - self.line_h(F(11))) // 2), note, font=F(11), fill=MUTE)
-        self.y += total + 6
-        return total + 6
+            label_w = min(inner * 0.44, self.text_w(label, label_font) + 1)
+            left = measure(self.dr, str(label), label_font, label_w)
+            right_w = inner - label_w - 14
+            right = measure(self.dr, str(value), value_font, right_w)
+            detail = measure(self.dr, str(note or ""), F(13), right_w)
+            right_h = right.height + detail.height
+            height = max(row_h, max(left.height, right_h) + 12)
+            self._ensure(height)
+            if zebra and i % 2:
+                self.dr.rectangle([self.pad, self.y, self.width - self.pad, self.y + height], fill=WELL)
+            left.draw(self.dr, self.pad + 10, self.y + (height - left.height) // 2, TEXT)
+            x = self.width - self.pad - 12 - right_w
+            top = right.draw(self.dr, x, self.y + (height - right_h) // 2, TEXT, align="right", width=right_w)
+            detail.draw(self.dr, x, top, MUTE, align="right", width=right_w)
+            self.y += height
+        self.gap(6)
+        return self.y - start
 
     def progress(self, label, ratio, value_text="", color=AMBER, sub="", h=10):
-        pct = max(0.0, min(1.0, float(ratio or 0.0)))
-        self._ensure(64)
-        y = self.y
-        self.dr.text((self.pad, y), label, font=F(13, True), fill=DIM)
+        start = self.y
+        width = self.width - self.pad * 2
+        value_font = F(16, True)
+        badge_w = self.text_w(value_text, value_font) + 24 if value_text else 0
+        title = measure(self.dr, label, F(19, True), width - badge_w - 16)
+        note = measure(self.dr, sub, F(16), width)
+        title_h = max(30, title.height)
+        self._ensure(title_h + h + note.height + 38)
+        title.draw(self.dr, self.pad, start, TEXT)
         if value_text:
-            vw = self.text_w(value_text, F(13, True))
-            self.dr.text((self.width - self.pad - vw, y), value_text, font=F(13, True), fill=color)
-        bar_y = y + 24
-        self.dr.rounded_rectangle([self.pad, bar_y, self.width - self.pad, bar_y + h],
-                                  radius=h // 2, fill=WELL)
-        if pct > 0:
-            self.dr.rounded_rectangle([self.pad, bar_y, self.pad + max(h, (self.width - self.pad * 2) * pct),
-                                       bar_y + h], radius=h // 2, fill=color)
-        self.y = bar_y + h
-        if sub:
-            self.dr.text((self.pad, self.y + 6), sub, font=F(11), fill=MUTE)
-            self.y += 6 + self.line_h(F(11))
-        self.y += 12
-        return 36 + h
+            self.pill(self.width - self.pad - badge_w, start, value_text, color=color,
+                      bg=CARD2, font=value_font, pad_x=12, h=30)
+        self.y += title_h + 6
+        self.dr.rounded_rectangle([self.pad, self.y, self.width - self.pad, self.y + h],
+                                  radius=h // 2, fill=LINE)
+        fill_w = round(width * max(0.0, min(1.0, float(ratio or 0))))
+        if fill_w:
+            self.dr.rounded_rectangle([self.pad, self.y, self.pad + fill_w, self.y + h],
+                                      radius=min(h, fill_w) // 2, fill=color)
+        self.y += h
+        if note.height:
+            self.y = note.draw(self.dr, self.pad, self.y + 7, DIM)
+        self.y += 14
+        return self.y - start
 
     def chips(self, items, gap=8, h=26):
         """自适应换行的胶囊组；items: [(text, color, bg)] 或 text。"""
@@ -356,7 +293,8 @@ class Canvas:
     def done(self):
         if not self.footer_drawn:
             self.footer(static=False)
-        height = min(self.y + 6, self.img.height)
+        self._ensure(6)
+        height = self.y + 6
         return self.img.crop((0, 0, self.width, height)), height
 
 
