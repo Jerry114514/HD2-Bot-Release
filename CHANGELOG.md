@@ -1,3 +1,20 @@
+## v1.0.20（2026-12-01）
+
+### 修复
+
+- 修复插件按目录名字母序加载时 `astrbot_plugin_hd2_common` 尚未可导入导致的
+  加载失败：`btk`、`war_report`、`planet_info`、`lookup` 的 `delivery` 导入
+  统一移到 `sys.path` 引导之后（合并 PR #13 引入的回归）。
+- 新增回归测试 `tests/test_plugin_bootstrap.py`：约束 common 导入不得早于
+  `sys.path` 引导，并检查排序在 common 之前的插件必须自带引导。
+
+### 插件版本
+
+- `astrbot_plugin_hd2_btk` 1.4.2
+- `astrbot_plugin_hd2_lookup` 1.1.3
+- `astrbot_plugin_hd2_planet_info` 1.0.4
+- `astrbot_plugin_hd2_war_report` 1.6.1
+
 # 更新日志
 
 ## v1.0.19（2026-12-01）

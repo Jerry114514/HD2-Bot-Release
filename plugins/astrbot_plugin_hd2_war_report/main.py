@@ -4,7 +4,6 @@ import os
 import sys
 import time
 
-from astrbot_plugin_hd2_common.delivery import prepare
 from astrbot.api import logger
 from astrbot.api.event import AstrMessageEvent, filter
 try:
@@ -14,6 +13,7 @@ except ImportError:
 from astrbot.api.star import Context, Star
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+from astrbot_plugin_hd2_common.delivery import prepare  # noqa: E402
 from astrbot_plugin_hd2_common import api_watch, commands, data, errors, orders
 from astrbot_plugin_hd2_common.paths import plugin_data_dir
 from astrbot_plugin_hd2_common.runtime import blocking, text_reply, request_scope

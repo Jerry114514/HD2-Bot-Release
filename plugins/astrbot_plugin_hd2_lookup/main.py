@@ -10,7 +10,6 @@
 import io
 import time
 
-from astrbot_plugin_hd2_common.delivery import prepare
 from astrbot.api import logger
 from astrbot.api.event import AstrMessageEvent, filter
 from astrbot.api.star import Context, Star
@@ -32,6 +31,7 @@ except Exception:
 _PLUGINS_PARENT = _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))
 if _PLUGINS_PARENT and _PLUGINS_PARENT not in _sys.path:
     _sys.path.insert(0, _PLUGINS_PARENT)
+from astrbot_plugin_hd2_common.delivery import prepare  # noqa: E402
 try:
     from astrbot_plugin_hd2_common.help_card import (
         render_help_card as _render_help_card,

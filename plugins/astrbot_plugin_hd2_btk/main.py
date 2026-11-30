@@ -9,7 +9,6 @@ import sys
 import time
 import unicodedata
 
-from astrbot_plugin_hd2_common.delivery import prepare
 from astrbot.api import logger
 from astrbot.api.event import filter
 from astrbot.api.star import Star
@@ -28,6 +27,7 @@ from astrbot_plugin_hd2_common import errors  # noqa: E402
 from astrbot_plugin_hd2_common.data import setting  # noqa: E402
 from astrbot_plugin_hd2_common.diagnostics import hd2_log  # noqa: E402
 from astrbot_plugin_hd2_common.runtime import blocking, request_scope, text_reply  # noqa: E402
+from astrbot_plugin_hd2_common.delivery import prepare  # noqa: E402
 from astrbot_plugin_hd2_btk.runtime_bridge import run as _run_bridge  # noqa: E402
 
 ANGLE_NAMES = ("正面命中", "小角度命中", "大角度命中", "极端角度命中")

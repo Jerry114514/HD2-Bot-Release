@@ -3,7 +3,6 @@ import os
 import re
 import time
 
-from astrbot_plugin_hd2_common.delivery import prepare
 from astrbot.api import logger
 from astrbot.api.event import AstrMessageEvent, filter
 from astrbot.api.star import Context, Star
@@ -13,6 +12,7 @@ import os as _os, sys as _sys
 _MON_PARENT = _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))
 if _MON_PARENT not in _sys.path:
     _sys.path.insert(0, _MON_PARENT)
+from astrbot_plugin_hd2_common.delivery import prepare  # noqa: E402
 try:
     from astrbot_plugin_hd2_common.diagnostics import hd2_log as _log
 except Exception:
