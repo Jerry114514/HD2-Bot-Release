@@ -126,6 +126,12 @@ class Hd2SuitePlugin(Star):
         async for reply in self._wiki.keyword_trigger(event):
             yield reply
 
+    @filter.button_action()
+    @request_scope
+    async def suite_wiki_button(self, event: AstrMessageEvent):
+        async for reply in self._wiki.on_button_action(event):
+            yield reply
+
     @filter.event_message_type(filter.EventMessageType.ALL)
     @request_scope
     async def suite_planet(self, event: AstrMessageEvent):

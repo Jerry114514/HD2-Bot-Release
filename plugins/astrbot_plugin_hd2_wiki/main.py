@@ -7,6 +7,14 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from astrbot.api import logger
 from astrbot.api.event import filter
 from astrbot.api.star import Star
+try:
+    from astrbot.api.event import MessageChain
+except Exception:
+    MessageChain = None
+try:
+    from astrbot.api.message_components import ActionRow, Button, Image
+except Exception:
+    ActionRow = Button = Image = None
 from astrbot_plugin_hd2_common.commands import parse_event
 from astrbot_plugin_hd2_common import errors
 from astrbot_plugin_hd2_common.data import setting
@@ -18,8 +26,91 @@ from astrbot_plugin_hd2_wiki.chat_context import (
     render_reply_policy, render_tool_result, reply_limit, should_ground,
 )
 from astrbot_plugin_hd2_common.search import normalize
-from astrbot_plugin_hd2_common.choices import choices, PAGE_SIZE, OFFICIAL, quote_diagnostics
+from astrbot_plugin_hd2_common.choices import choices, PAGE_SIZE, TTL, OFFICIAL, quote_diagnostics
 from astrbot_plugin_hd2_common.menu_receipts import capture_menu_receipts
+
+GROUP_PLATFORMS = {"aiocqhttp": "napcat", "qq_official": "qq_official", "qq_official_webhook": "qq_official"}
+
+
+def _button_allowed(event):
+    """Enforce adapter and group guard checks on button interactions."""
+    adapter = str(getattr(event, "unified_msg_origin", "")).split(":", 1)[0]
+    selected = setting("bot", "platform_id", default="")
+    if selected and adapter != selected:
+        return False
+    groups = {str(g) for g in setting("bot", "groups", default=[])}
+    if not groups:
+        return True
+    platform_name = event.get_platform_name()
+    group_platform = GROUP_PLATFORMS.get(platform_name)
+    selected_platform = setting("bot", "platform", default="napcat")
+    applies = group_platform is None or group_platform == selected_platform or (
+        group_platform == "napcat" and selected_platform in ("snowluma", "onebot"))
+    if applies and str(getattr(getattr(event, "message_obj", None), "group_id", "")) not in groups:
+        return False
+    return True
+
+
+def _tag_menu_text(text, tag):
+    """Put the menu tag on the first *content* line, keeping a code fence intact."""
+    if text.startswith("```\n"):
+        lines = text.split("\n")
+        if len(lines) > 1:
+            lines[1] = f"{lines[1]} 〔菜单 {tag}〕"
+            return "\n".join(lines)
+    title, newline, body = text.partition("\n")
+    return f"{title} 〔菜单 {tag}〕{newline}{body}"
+
+
+def _build_menu_buttons(menu):
+    """Build portable QQ inline keyboard rows for one candidate page."""
+    if ActionRow is None or Button is None or not hasattr(Button, "CallbackAction"):
+        return []
+    candidates = (menu.value or {}).get("candidates") or []
+    if not candidates:
+        return []
+    start = menu.page * PAGE_SIZE
+    end = min(start + PAGE_SIZE, len(candidates))
+    page_count = max(1, (len(candidates) + PAGE_SIZE - 1) // PAGE_SIZE)
+    owner_id = menu.key[3] if menu.key and len(menu.key) >= 4 else ""
+    number_buttons = [
+        Button(
+            id=f"hd2_wiki:sel:{menu.tag}:{idx}",
+            label=str(idx),
+            action=Button.CallbackAction(
+                data={"kind": "select", "tag": menu.tag, "index": idx - 1, "owner": owner_id}
+            ),
+            style=Button.Style.PRIMARY,
+        )
+        for idx in range(start + 1, end + 1)
+    ]
+    rows = [
+        ActionRow(buttons=number_buttons[offset:offset + 5], action_timeout=TTL)
+        for offset in range(0, len(number_buttons), 5)
+    ]
+    if page_count > 1:
+        nav = []
+        if menu.page > 0:
+            nav.append(Button(
+                id=f"hd2_wiki:page:{menu.tag}:prev",
+                label="上页",
+                action=Button.CallbackAction(
+                    data={"kind": "page", "tag": menu.tag, "page": menu.page - 1, "owner": owner_id}
+                ),
+                style=Button.Style.DEFAULT,
+            ))
+        if end < len(candidates):
+            nav.append(Button(
+                id=f"hd2_wiki:page:{menu.tag}:next",
+                label="下页",
+                action=Button.CallbackAction(
+                    data={"kind": "page", "tag": menu.tag, "page": menu.page + 1, "owner": owner_id}
+                ),
+                style=Button.Style.DEFAULT,
+            ))
+        if nav:
+            rows.append(ActionRow(buttons=nav, action_timeout=TTL))
+    return rows
 
 
 def render(keyword, value):
@@ -216,95 +307,78 @@ class Hd2WikiPlugin(Star):
         if not choices.current(menu):
             return
         try:
-            prompt = format_text(menu.value, choice_page=menu.page,
-                official=event.get_platform_name() in OFFICIAL)
-            if event.get_platform_name() in OFFICIAL:
-                title, newline, body = prompt.partition("\n")
-                prompt = f"{title} 〔菜单 {menu.tag}〕{newline}{body}"
-            result = text_reply(event, prompt)
+            is_official = event.get_platform_name() in OFFICIAL
+            prompt = format_text(
+                menu.value,
+                choice_page=menu.page,
+                official=is_official,
+                markdown=is_official,
+                compact=True,
+            )
+            if is_official:
+                prompt = _tag_menu_text(prompt, menu.tag)
+                result = event.plain_result(prompt).use_t2i(False).use_markdown(True)
+                rows = _build_menu_buttons(menu)
+                if rows and hasattr(result, "chain"):
+                    result.chain.extend(rows)
+                elif not rows:
+                    prompt += "\n（当前通道不显示按钮时，直接回复编号即可）"
+                    result = event.plain_result(prompt).use_t2i(False).use_markdown(True)
+            else:
+                result = text_reply(event, prompt)
             with capture_menu_receipts(event, result) as receipts:
                 yield result
             # Code after yield runs only after the framework sends the prompt.
             # A stopped hook or failed send must not leave an invisible menu.
             if getattr(event, "_has_send_oper", True):
                 choices.activate(menu, refresh=fresh)
-                choices.bind(menu, receipts, tag=menu.tag if receipts.sent and event.get_platform_name() in OFFICIAL else None)
+                choices.bind(menu, receipts, tag=menu.tag if receipts.sent and is_official else None)
                 hd2_log("generated", plugin="wiki_choice", detail=f"receipts={len(receipts)}; sent={receipts.sent}",
                         platform=event.get_platform_name())
         finally:
             if menu.state == "publishing":
                 choices.discard(menu)
 
-    @filter.event_message_type(filter.EventMessageType.ALL)
-    @request_scope
-    async def keyword_trigger(self, event):
-        parsed = parse_event(event)
-        action = getattr(event, "_hd2_choice", None)
-        if action is None and (not parsed or parsed[0] != "wiki"):
-            return
-        menu = None
-        selected = None
-        owns_menu = False
+    async def _send_interaction_images(self, event, images):
+        """QQ Official Interaction replies drop media; deliver via context session push."""
+        if self.context is None or not hasattr(self.context, "send_message"):
+            return False
+        if MessageChain is None or Image is None:
+            return False
+        origin = getattr(event, "unified_msg_origin", None)
+        if not origin:
+            return False
+        paths = images if isinstance(images, list) else [images]
+        comps = [
+            Image.fromFileSystem(p) if hasattr(Image, "fromFileSystem") else Image(file=p)
+            for p in paths
+        ]
         try:
-            if action is not None:
-                menu = action.menu
-                if action.kind == "duplicate":
-                    return
-                quote_errors = {
-                    "quote_unknown": "无法确认你引用的候选菜单。请重新发送 /wiki 关键词；若仍无法引用，可不引用消息，直接 @机器人 回复编号。",
-                    "quote_owner": "这是其他人的 Wiki 候选菜单，请先发送 /wiki 关键词，获取自己的候选。",
-                    "quote_expired": "你引用的 Wiki 候选菜单已失效，请重新发送 /wiki 关键词，或引用你最新的有效候选菜单。",
-                    "quote_page": "你引用的是旧一页候选，请引用最新显示的那一页，再回复对应编号。",
-                }
-                if action.kind in quote_errors:
-                    hd2_log("failed", plugin="wiki_choice", detail=f"{action.kind}: {quote_diagnostics(event)}")
-                    yield text_reply(event, quote_errors[action.kind])
-                    return
-                if action.kind == "cancelled":
-                    yield text_reply(event, "已取消本次 Wiki 选择。")
-                    return
-                if not choices.current(menu):
-                    return
-                if action.kind == "page":
-                    owns_menu = True
-                    async for result in self._menu(event, menu):
-                        yield result
-                    return
-                if action.kind in ("busy", "range", "boundary"):
-                    start = menu.page * PAGE_SIZE + 1
-                    end = min(start + PAGE_SIZE - 1, len(menu.value["candidates"])) if menu.value else 0
-                    text = {"busy":"正在查询，请稍候。", "range":f"本页请选择 {start}–{end}，或回复“下一页”/“上一页”。",
-                            "boundary":"已到候选列表边界，可选择本页编号或回复“取消”。"}[action.kind]
-                    yield text_reply(event, text)
-                    return
-                selected = menu.value["candidates"][action.index]
-                owns_menu = True
-                keyword, plain = selected["title"], menu.plain
-            else:
-                _, keyword, plain = parsed
-                if not keyword:
-                    yield text_reply(event, "用法：/wiki 关键词")
-                    return
-                if getattr(event, "_hd2_choices_allowed", False):
-                    menu = choices.begin(event, plain)
-                    owns_menu = True
-            deadline = time.monotonic()+20
-            key = ("wiki",normalize(keyword),plain,catalogue()["version"],RULE_VERSION,
-                   (selected.get("pageid"),selected["title"]) if selected is not None else None)
-            options = {"selected":selected} if selected is not None else {}
+            sent = await self.context.send_message(origin, MessageChain(comps))
+            return bool(sent)
+        except Exception as error:
+            logger.warning(f"[HD2] 按钮交互图片投递失败，回退文字：{type(error).__name__}: {error}")
+            return False
+
+    async def _lookup_and_reply(self, event, keyword, plain, menu=None, selected=None, owns_menu=False):
+        try:
+            deadline = time.monotonic() + 20
+            key = ("wiki", normalize(keyword), plain, catalogue()["version"], RULE_VERSION,
+                   (selected.get("pageid"), selected["title"]) if selected is not None else None)
+            options = {"selected": selected} if selected is not None else {}
             value = await asyncio.wait_for(singleflight(key, lambda: wiki_blocking(
-                wiki_lookup,keyword,include_tables=not plain,deadline=deadline,**options)),timeout=20)
+                wiki_lookup, keyword, include_tables=not plain, deadline=deadline, **options)), timeout=20)
             if menu is not None and not choices.current(menu):
                 return  # A newer command or ordinary message superseded this lookup.
             if menu is not None and value.get("candidates"):
                 async for result in self._menu(event, menu, value):
                     yield result
                 hd2_log("generated", plugin="wiki", source=value["url"], output_mode="text",
-                        search={"status":value["status"],"candidate_count":len(value["candidates"]),
-                                **value.get("diagnostics",{})})
+                        search={"status": value["status"], "candidate_count": len(value["candidates"]),
+                                **value.get("diagnostics", {})})
                 return
-            text = format_text(value)
             images = None
+            is_official = event.get_platform_name() in OFFICIAL
             if not plain and value["status"] in ("resolved", "ok") and time.monotonic() < deadline:
                 # 全量渲染（含全部表格/行/完整单元格）耗时随页面大小增长，
                 # 给渲染阶段独立的 60s 预算，不再复用抓取阶段的剩余 deadline
@@ -314,6 +388,8 @@ class Hd2WikiPlugin(Star):
                                                     timeout=60)
                 except Exception as error:
                     logger.warning(f"[HD2] Wiki图片不可用：{type(error).__name__}")
+            # 有图卡时文字只保留结果页标题（图片承载正文），无图时退回完整摘要。
+            text = format_text(value, markdown=is_official, compact=bool(images))
             if menu is not None and not choices.current(menu):
                 return
             if selected is not None and value["status"] == "unavailable":
@@ -321,18 +397,31 @@ class Hd2WikiPlugin(Star):
                 text += "\n候选仍在有效期内时，可以重新回复编号。"
             elif owns_menu:
                 choices.discard(menu)
+
+            is_official_interaction = (
+                is_official
+                and type(getattr(getattr(event, "message_obj", None), "raw_message", None)).__name__ == "Interaction"
+            )
+            delivered_mode = "text"
             if images:
-                for image in images if isinstance(images,list) else [images]:
-                    yield event.image_result(image)
+                if is_official_interaction:
+                    if await self._send_interaction_images(event, images):
+                        delivered_mode = "image"
+                    else:
+                        yield text_reply(event, text)
+                else:
+                    for image in images if isinstance(images, list) else [images]:
+                        yield event.image_result(image)
+                    delivered_mode = "image"
             else:
                 yield text_reply(event, text)
-            hd2_log("generated", plugin="wiki", group=getattr(event.message_obj,"group_id",""),
-                    source=value["url"],data_version=str(value["rev"]),
-                    user=event.get_sender_id(), platform=getattr(event,"unified_msg_origin",""),
-                    output_mode="image" if images else "text", search={"status":value["status"],
-                    "revision":value["rev"],"table_status":value.get("table_status"),
-                    "candidate_count":len(value.get("candidates",[])),"complete":value.get("search_complete"),
-                    "warnings":value.get("warnings",[]), **value.get("diagnostics",{})})
+            hd2_log("generated", plugin="wiki", group=getattr(event.message_obj, "group_id", ""),
+                    source=value["url"], data_version=str(value["rev"]),
+                    user=event.get_sender_id(), platform=getattr(event, "unified_msg_origin", ""),
+                    output_mode=delivered_mode, search={"status": value["status"],
+                    "revision": value["rev"], "table_status": value.get("table_status"),
+                    "candidate_count": len(value.get("candidates", [])), "complete": value.get("search_complete"),
+                    "warnings": value.get("warnings", []), **value.get("diagnostics", {})})
         except Exception as error:
             if menu is not None and not choices.current(menu):
                 return
@@ -340,12 +429,95 @@ class Hd2WikiPlugin(Star):
                 choices.activate(menu)
             elif owns_menu:
                 choices.discard(menu)
-            detail = "查询超时，尚不能判断是否存在该词条。" if isinstance(error,TimeoutError) else str(error)
-            hd2_log("failed",plugin="wiki",detail=type(error).__name__,search={"status":"unavailable","complete":False})
-            if isinstance(error,TimeoutError):
-                yield text_reply(event, f"⚠️ Wiki 查询超时，尚不能判断是否存在该词条。\n💡 稍后重试；或加 t 请求纯文本结果。")
+            hd2_log("failed", plugin="wiki", detail=type(error).__name__, search={"status": "unavailable", "complete": False})
+            if isinstance(error, TimeoutError):
+                yield text_reply(event, "⚠️ Wiki 查询超时，尚不能判断是否存在该词条。\n💡 稍后重试；或加 t 请求纯文本结果。")
             else:
                 yield text_reply(event, errors.friendly("wiki", error))
+
+    async def _handle_action(self, event, action):
+        menu = action.menu
+        if action.kind == "duplicate":
+            return
+        errors_map = {
+            "quote_unknown": "无法确认你引用的候选菜单。请重新发送 /wiki 关键词；若仍无法引用，可不引用消息，直接 @机器人 回复编号。",
+            "quote_owner": "这是其他人的 Wiki 候选菜单，请先发送 /wiki 关键词，获取自己的候选。",
+            "quote_expired": "你引用的 Wiki 候选菜单已失效，请重新发送 /wiki 关键词，或引用你最新的有效候选菜单。",
+            "quote_page": "你引用/点击的是旧一页候选，请使用最新显示的那一页。",
+            "button_expired": "该 Wiki 候选菜单已失效，请重新发送 /wiki 关键词。",
+        }
+        if action.kind in errors_map:
+            hd2_log("failed", plugin="wiki_choice", detail=f"{action.kind}: {quote_diagnostics(event)}")
+            yield text_reply(event, errors_map[action.kind])
+            return
+        if action.kind == "cancelled":
+            yield text_reply(event, "已取消本次 Wiki 选择。")
+            return
+        if not choices.current(menu):
+            return
+        if action.kind == "page":
+            async for result in self._menu(event, menu):
+                yield result
+            return
+        if action.kind in ("busy", "range", "boundary"):
+            start = menu.page * PAGE_SIZE + 1
+            end = min(start + PAGE_SIZE - 1, len(menu.value["candidates"])) if menu.value else 0
+            text = {"busy": "正在查询，请稍候。", "range": f"本页请选择 {start}–{end}，或回复“下一页”/“上一页”。",
+                    "boundary": "已到候选列表边界，可选择本页编号或回复“取消”。"}[action.kind]
+            yield text_reply(event, text)
+            return
+        selected = menu.value["candidates"][action.index]
+        async for result in self._lookup_and_reply(
+            event, selected["title"], menu.plain, menu=menu, selected=selected, owns_menu=True
+        ):
+            yield result
+
+    @filter.button_action()
+    @request_scope
+    async def on_button_action(self, event):
+        interaction = event.get_button_interaction() if hasattr(event, "get_button_interaction") else None
+        if interaction is None or not str(getattr(interaction, "action_id", "") or "").startswith("hd2_wiki:"):
+            return
+        if not _button_allowed(event):
+            event.stop_event()
+            return
+        action = choices.handle_button(event, getattr(interaction, "data", None))
+        menu = action.menu
+        try:
+            async for result in self._handle_action(event, action):
+                yield result
+        finally:
+            if menu is not None and menu.state in ("loading", "publishing"):
+                choices.discard(menu)
+            event.stop_event()
+
+    @filter.event_message_type(filter.EventMessageType.ALL)
+    @request_scope
+    async def keyword_trigger(self, event):
+        parsed = parse_event(event)
+        action = getattr(event, "_hd2_choice", None)
+        if action is None and (not parsed or parsed[0] != "wiki"):
+            return
+        menu = None
+        owns_menu = False
+        try:
+            if action is not None:
+                menu = action.menu
+                owns_menu = action.kind in ("page", "select")
+                async for result in self._handle_action(event, action):
+                    yield result
+                return
+            _, keyword, plain = parsed
+            if not keyword:
+                yield text_reply(event, "用法：/wiki 关键词")
+                return
+            if getattr(event, "_hd2_choices_allowed", False):
+                menu = choices.begin(event, plain)
+                owns_menu = True
+            async for result in self._lookup_and_reply(
+                event, keyword, plain, menu=menu, selected=None, owns_menu=owns_menu
+            ):
+                yield result
         finally:
             if owns_menu and menu is not None and menu.state in ("loading", "publishing"):
                 choices.discard(menu)

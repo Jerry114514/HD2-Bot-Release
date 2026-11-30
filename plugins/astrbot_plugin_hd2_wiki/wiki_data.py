@@ -308,37 +308,61 @@ def wiki_lookup(keyword, include_tables=True, deadline=None, selected=None):
         _request.reset(token)
 
 
-def format_text(value, *, choice_page=None, official=False):
+def _choice_page_size():
+    try:
+        from astrbot_plugin_hd2_common.choices import PAGE_SIZE
+        return PAGE_SIZE
+    except Exception:
+        return 10
+
+
+def format_text(value, *, choice_page=None, official=False, markdown=False, compact=False):
     status = value["status"]
+    candidates = value.get("candidates", [])
+    if status == "ambiguous" and choice_page is not None:
+        page_size = _choice_page_size()
+        page_count = max(1, (len(candidates) + page_size - 1) // page_size)
+        start = choice_page * page_size
+        page_items = candidates[start:start + page_size]
+        end = start + len(page_items)
+        if page_count > 1:
+            header = f"📖 {value['title']} · 候选 {start + 1}–{end} / 共 {len(candidates)}（第 {choice_page + 1}/{page_count} 页）"
+        else:
+            header = f"📖 {value['title']} · 候选 {start + 1}–{end} / 共 {len(candidates)}"
+        body_lines = [f"{i}. {c['title']}" for i, c in enumerate(page_items, start + 1)]
+        body = header + "\n" + "\n".join(body_lines)
+        if markdown:
+            return "```\n" + body + "\n```"
+        return body
+
     lines = ["📖 "+value["title"]]
     if status in ("resolved","ok"):
+        if compact:
+            # 图片卡已经承载正文/表格，文字只留结果页标题，避免刷屏。
+            body = "\n".join(lines)
+            return "```\n" + body + "\n```" if markdown else body
         lines.extend([value.get("text") or "该词条暂无正文摘要。", "正文摘要；完整数据见原文。"])
         if value.get("table_status") in ("unavailable","unsupported"):
             lines.append("表格未完整取得，请查看原文。")
-    elif status=="ambiguous" and choice_page is None:
-        lines.append("请使用完整词条名选择：")
     elif status=="ambiguous":
-        lines.append("请选择要查看的词条：")
+        lines.append("请使用完整词条名选择：")
     elif status=="not_found":
         lines.append("本次搜索未找到相关词条。")
     else:
         lines.append("Wiki 数据暂不可用，尚不能判断是否存在该词条。")
-    candidates = value.get("candidates",[])
-    start = (choice_page or 0) * 5
-    for i,c in enumerate(candidates[start:start+5],start+1):
-        lines.append(f"{i}. {c['title']}（{c['reason']}）\n/wiki {c['title']}")
-        if c.get("snippet"): lines.append(c["snippet"])
-    if choice_page is not None:
-        page_count = (len(candidates)+4)//5
-        lines.append(f"第 {choice_page+1}/{page_count} 页，共 {len(candidates)} 项。")
-        lines.append("仅本次查询者可选，自列出候选起2分钟有效；翻页不延时，发其他消息结束选择。")
-        lines.append("可引用本条菜单，回复编号或“选 编号”查看；也可直接回复。“下一页”/“上一页”翻页，“取消”退出。")
-        if official:
-            lines.append("群内建议 @机器人 后回复编号；仅在已接收所有消息时可直接发数字。")
-    elif len(candidates)>5:
-        lines.append(f"另有 {len(candidates)-5} 个候选；可补充名称或查看搜索链接。")
+    if status=="ambiguous":
+        for i,c in enumerate(candidates[:5],1):
+            if compact:
+                lines.append(f"{i}. {c['title']}")
+            else:
+                lines.append(f"{i}. {c['title']}（{c['reason']}）\n/wiki {c['title']}")
+        if len(candidates)>5:
+            lines.append(f"另有 {len(candidates)-5} 个候选；可补充名称或查看搜索链接。")
     if not value.get("search_complete",True):
         lines.append("搜索尚未完成，以上仅为已取得的结果。")
+    if compact:
+        body = "\n".join(lines)
+        return "```\n" + body + "\n```" if markdown else body
     lines.extend(value.get("warnings",[]))
     lines.append(value["url"])
     return "\n".join(lines)

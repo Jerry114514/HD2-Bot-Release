@@ -53,6 +53,7 @@ def install():
     modules["astrbot.api.event"].filter = types.SimpleNamespace(
         event_message_type=decorator, on_llm_request=decorator,
         on_llm_response=decorator,
+        button_action=decorator,
         llm_tool=tool_decorator,
         EventMessageType=types.SimpleNamespace(ALL=0,GROUP_MESSAGE=1),
     )
@@ -60,8 +61,14 @@ def install():
     modules["astrbot.api.star"].Context = object
     modules["astrbot.api.star"].register = decorator
     for name in ("astrbot.api.message_components", "astrbot.core.message.components"):
-        for cls in ("At", "Plain", "Reply", "Image"):
-            setattr(modules[name],cls,type(cls,(Component,),{}))
+        for cls in ("At", "Plain", "Reply", "Image", "ActionRow", "ButtonInteraction"):
+            setattr(modules[name], cls, type(cls, (Component,), {}))
+        class _CallbackAction(Component):
+            pass
+        class _Button(Component):
+            Style = types.SimpleNamespace(DEFAULT="default", PRIMARY="primary", SUCCESS="success", DANGER="danger")
+            CallbackAction = _CallbackAction
+        setattr(modules[name], "Button", _Button)
     sys.modules.update(modules)
     class MessageChain:
         def __init__(self, chain=None):

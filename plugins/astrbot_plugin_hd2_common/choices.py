@@ -281,6 +281,61 @@ class ChoiceStore:
         menu.state = "loading"
         return Action("select", menu, value - 1)
 
+    def handle_button(self, event, data):
+        """Route a portable inline-keyboard click against active Wiki menus."""
+        self.prune()
+        key = owner(event)
+        if key is None or not isinstance(data, dict):
+            return Action("button_expired")
+        interaction = event.get_button_interaction() if hasattr(event, "get_button_interaction") else None
+        iid = str(getattr(interaction, "interaction_id", "") or "")
+        receipt = (key, f"btn:{iid}") if iid else None
+        if receipt and receipt in self.seen:
+            return Action("duplicate")
+
+        expected_owner = str(data.get("owner") or "")
+        sender_id = str(event.get_sender_id() or "")
+        if expected_owner and expected_owner != sender_id:
+            return Action("quote_owner")
+
+        kind = data.get("kind")
+        tag = str(data.get("tag") or "")
+        menu = self.menus.get(key)
+        tagged = self.receipts.get((*key[:3], ("menu_tag", tag))) if tag else None
+        if menu is None:
+            return Action("quote_expired" if tagged is not None else "button_expired")
+        if not tag or menu.tag != tag:
+            if tagged is not None and tagged.menu is menu:
+                return Action("quote_page", menu)
+            return Action("quote_expired")
+
+        if receipt:
+            self.seen[receipt] = self.clock() + TTL
+            while len(self.seen) > self.capacity * 4:
+                self.seen.popitem(last=False)
+
+        if menu.state != "ready":
+            return Action("busy", menu)
+        candidates = (menu.value or {}).get("candidates") or []
+        total = len(candidates)
+        if kind == "page":
+            target = data.get("page")
+            if not isinstance(target, int) or isinstance(target, bool) or target < 0 or target * PAGE_SIZE >= total:
+                return Action("boundary", menu)
+            menu.page = target
+            menu.state = "publishing"
+            menu.publication += 1
+            menu.tag = secrets.token_hex(6).upper()
+            return Action("page", menu)
+        if kind == "select":
+            idx = data.get("index")
+            start = menu.page * PAGE_SIZE
+            if not isinstance(idx, int) or isinstance(idx, bool) or not (start <= idx < min(start + PAGE_SIZE, total)):
+                return Action("range", menu)
+            menu.state = "loading"
+            return Action("select", menu, idx)
+        return Action("button_expired")
+
 
 choices = ChoiceStore()
 

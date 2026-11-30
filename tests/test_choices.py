@@ -302,5 +302,76 @@ class ChoicesTests(unittest.TestCase):
         asyncio.run(run())
 
 
+class ButtonTests(unittest.TestCase):
+    """Inline keyboard routing: portable callback data must stay scoped and idempotent."""
+
+    def setUp(self):
+        self.now = 0
+        self.store = ChoiceStore(clock=lambda: self.now, capacity=2)
+        choices.clear()
+
+    def ready(self, count=7):
+        menu = self.store.begin(event("/wiki 120MM"), True)
+        original = value(count)
+        self.store.prepare(menu, original)
+        self.store.activate(menu, refresh=True)
+        return menu, original
+
+    def press(self, data, iid="iid-1", user="official-user-B"):
+        e = event("/wiki", user=user)
+        interaction = type("Interaction", (), {"interaction_id": iid, "data": data,
+                                               "action_id": "hd2_wiki:sel:1"})()
+        e.get_button_interaction = lambda: interaction
+        return self.store.handle_button(e, data)
+
+    def test_select_within_page_and_page_boundaries(self):
+        menu, _ = self.ready()
+        data = {"kind": "select", "tag": menu.tag, "index": 4, "owner": "official-user-B"}
+        action = self.press(data)
+        self.assertEqual(action.kind, "select")
+        self.assertEqual(action.index, 4)
+        self.assertEqual(menu.state, "loading")
+        menu.state = "ready"
+        out_of_page = self.press({"kind": "select", "tag": menu.tag, "index": 5}, iid="iid-2")
+        self.assertEqual(out_of_page.kind, "range")
+        first = self.press({"kind": "page", "tag": menu.tag, "page": 1}, iid="iid-3")
+        self.assertEqual(first.kind, "page")
+        self.assertEqual(menu.page, 1)
+        menu.state = "ready"
+        self.assertEqual(self.press({"kind": "select", "tag": menu.tag, "index": 5}, iid="iid-4").kind, "select")
+        menu.state = "ready"
+        self.assertEqual(self.press({"kind": "page", "tag": menu.tag, "page": 2}, iid="iid-5").kind, "boundary")
+
+    def test_owner_tag_and_duplicate_receipts(self):
+        menu, _ = self.ready()
+        data = {"kind": "select", "tag": menu.tag, "index": 0, "owner": "someone-else"}
+        self.assertEqual(self.press(data).kind, "quote_owner")
+        self.assertEqual(self.press({"kind": "select", "tag": "000000000000", "index": 0}).kind, "quote_expired")
+        menu.state = "ready"
+        data = {"kind": "select", "tag": menu.tag, "index": 0}
+        self.assertEqual(self.press(data, iid="abc").kind, "select")
+        menu.state = "ready"
+        self.assertEqual(self.press(data, iid="abc").kind, "duplicate")
+
+    def test_expiry_and_missing_session(self):
+        menu, _ = self.ready()
+        self.now = 121
+        self.assertEqual(self.press({"kind": "select", "tag": menu.tag, "index": 0}).kind, "button_expired")
+        other = event("/wiki", user="nobody")
+        interaction = type("Interaction", (), {"interaction_id": "x", "data": {}})()
+        other.get_button_interaction = lambda: interaction
+        self.assertEqual(self.store.handle_button(other, {}).kind, "button_expired")
+
+    def test_keyboard_rows_follow_page_size(self):
+        menu, _ = self.ready(count=12)
+        rows = handler._build_menu_buttons(menu)
+        self.assertEqual(len(rows), 2)
+        self.assertEqual(len(rows[0].buttons), 5)
+        self.assertEqual([b.label for b in rows[0].buttons], ["1", "2", "3", "4", "5"])
+        self.assertTrue(all(menu.tag in b.id for b in rows[0].buttons))
+        self.assertEqual(rows[0].buttons[0].action.data["index"], 0)
+        self.assertEqual(rows[0].buttons[0].action.data["owner"], "official-user-B")
+
+
 if __name__ == "__main__":
     unittest.main()
