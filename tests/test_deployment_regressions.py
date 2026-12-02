@@ -77,7 +77,7 @@ class DeploymentTests(unittest.TestCase):
                 (source / name).write_text("new", encoding="utf-8")
             for name in ("first.py", "third.py"):
                 (target / plugin / name).write_text("old", encoding="utf-8")
-            third = target / plugin / "third.py"
+            third = (target / plugin / "third.py").resolve()
             original_replace = Path.replace
             def replace(path, dest):
                 if dest == third:
@@ -131,8 +131,9 @@ import sync_plugins
 source, target = map(Path, sys.argv[1:])
 sync_plugins.ROOT = source
 replace = Path.replace
+interrupted_dest = (target / 'astrbot_plugin_hd2_demo' / 'b').resolve()
 def interrupt(path, dest):
-    if dest == target / 'astrbot_plugin_hd2_demo' / 'b':
+    if dest == interrupted_dest:
         os._exit(3)
     return replace(path, dest)
 with patch.object(Path, 'replace', interrupt):
