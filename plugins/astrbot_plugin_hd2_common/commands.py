@@ -231,16 +231,19 @@ def result(kind, query="", doc=None):
     if kind in ("report", "mo") and (doc.get("assignments_all") or doc.get("strategic")):
         data.enrich_official_texts(doc)
     planet, note, title_cn = None, "", ""
+    planet_rate = None
     if kind == "planet":
         planet, note = resolve_planet(doc, query)
         query = planet["name"]
         title_cn = planet_name(planet)
         if note:
             doc = {**doc, "_hd2": {**(doc.get("_hd2") or {}), "planet_match": note}}
-    text = snapshot_text(kind, doc, planet)
+        with data.snapshot_scope(doc):
+            planet_rate = data.planet_rate_state(doc, planet)
+    text = snapshot_text(kind, doc, planet, planet_rate)
     if note:
         text = note + "\n\n" + text
-    return Result(kind, text, doc, query, title_cn)
+    return Result(kind, text, doc, query, title_cn, planet_rate)
 
 
 def render_result(view):
@@ -250,5 +253,5 @@ def render_result(view):
                  "briefing": campaign_cards.render_briefing_card, "api": api_card.render_api_card}
     with data.snapshot_scope(view.document):
         if view.kind == "planet":
-            return planet_card.render_planet_card(view.query, title_cn=view.title_cn or None)
+            return planet_card.render_planet_card(view.query, title_cn=view.title_cn or None, rate=view.planet_rate)
         return functions[view.kind]()

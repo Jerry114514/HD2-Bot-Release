@@ -3,5 +3,5 @@ display_name: HD2 指令守卫
 desc: HD2 机器人指令守卫 - 区分 / 指令和普通聊天；普通聊天由 bot.allow_chat 与平台白名单控制。
 short_desc: 统一拦截非指令消息，普通聊天由 allow_chat 与平台白名单控制。
 author: Jerry114514
-version: 1.0.2
+version: 1.0.3
 repo: https://github.com/Jerry114514/HD2-Bot-Release

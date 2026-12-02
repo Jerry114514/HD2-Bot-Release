@@ -24,6 +24,10 @@ def request_scope(handler):
     """
     @functools.wraps(handler)
     async def scoped(self, event, *args, **kwargs):
+        from .access import event_allowed
+
+        if not event_allowed(event):
+            return
         iterator = handler(self, event, *args, **kwargs)
         try:
             while True:

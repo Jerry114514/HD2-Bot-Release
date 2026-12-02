@@ -1,27 +1,28 @@
 # -*- coding: utf-8 -*-
-"""HD2 绝地潜兵2 战况机器人 · 全家桶（AstrBot 插件市场单一安装入口）
+"""HD2 战况机器人 · AstrBot 插件市场安装入口。
 
-12 合一架构：本模块是市场发布的唯一注册入口。加载后实例化仓库
-plugins/ 下的各子系统（实现零改动），并以**本模块**为注册位置提供
-带子系统前缀的委托 handler——确保：
-  · handler.__module__ 归属本插件（AstrBot 按 handler.__module__ 查
-    star_map 分发，继承而来的方法会因 __module__ 指向子模块而失活）
-  · handler_full_name（模块名_方法名）全局唯一（12 个子系统的
-    keyword_trigger 若直接注册会互相覆盖）
-  · guard(1000)/monitor(1100)/lookup(100) 等优先级与 12 插件分散部署
-    完全一致
-  · request_scope 的 ContextVar 嵌套安全（内外各自 set/reset）
-
-配置：复制 config.example.json 为本插件目录内 config.json（即
-data/plugins/<本插件>/config.json），字段见仓库 README。
+套件在本模块注册回调。子系统提供共享实现，也可独立安装。
+默认配置位于 data/plugin_data/astrbot_plugin_hd2_suite/config.json，
+可用 HD2_CONFIG 显式指定配置文件。
 """
-import os
+from importlib import import_module
+from pathlib import Path
 import sys
 
-_ROOT = os.path.dirname(os.path.abspath(__file__))
-for _p in (_ROOT, os.path.join(_ROOT, "plugins")):
-    if _p not in sys.path:
-        sys.path.insert(0, _p)
+_ROOT = Path(__file__).resolve().parent
+_prefix = f"{__package__}." if __package__ else ""
+_release_modules = import_module(_prefix + "suite_modules").release_local_modules
+_release_modules(_ROOT)
+_suite_paths = (str(_ROOT), str(_ROOT / "plugins"))
+_previous_paths = {path: sys.path.count(path) for path in _suite_paths}
+for _path in _suite_paths:
+    if _path not in sys.path:
+        sys.path.insert(0, _path)
+
+
+def _component(name):
+    return import_module(f"{_prefix}plugins.astrbot_plugin_hd2_{name}.main")
+
 
 from astrbot.api import logger
 from astrbot.api.event import AstrMessageEvent, filter
@@ -29,18 +30,18 @@ from astrbot.api.star import Context, Star
 
 from astrbot_plugin_hd2_common.runtime import request_scope
 
-# 子系统实现：仓库内既有插件类，逻辑零改动、直接复用
-from astrbot_plugin_hd2_btk.main import Hd2BtkPlugin
-from astrbot_plugin_hd2_demolition.main import Hd2DemolitionPlugin
-from astrbot_plugin_hd2_guard.main import Hd2GuardPlugin
-from astrbot_plugin_hd2_lookup.main import Hd2LookupPlugin
-from astrbot_plugin_hd2_monitor.main import Hd2MonitorPlugin
-from astrbot_plugin_hd2_planet_info.main import Hd2PlanetInfoPlugin
-from astrbot_plugin_hd2_roll.main import Hd2RollPlugin
-from astrbot_plugin_hd2_variant_query.main import Hd2VariantQueryPlugin
-from astrbot_plugin_hd2_war_report.main import Hd2WarReportPlugin
-from astrbot_plugin_hd2_welcome.main import Hd2WelcomePlugin
-from astrbot_plugin_hd2_wiki.main import Hd2WikiPlugin, wiki_button_handler
+Hd2BtkPlugin = _component("btk").Hd2BtkPlugin
+Hd2DemolitionPlugin = _component("demolition").Hd2DemolitionPlugin
+Hd2GuardPlugin = _component("guard").Hd2GuardPlugin
+Hd2LookupPlugin = _component("lookup").Hd2LookupPlugin
+Hd2MonitorPlugin = _component("monitor").Hd2MonitorPlugin
+Hd2PlanetInfoPlugin = _component("planet_info").Hd2PlanetInfoPlugin
+Hd2RollPlugin = _component("roll").Hd2RollPlugin
+Hd2VariantQueryPlugin = _component("variant_query").Hd2VariantQueryPlugin
+Hd2WarReportPlugin = _component("war_report").Hd2WarReportPlugin
+Hd2WelcomePlugin = _component("welcome").Hd2WelcomePlugin
+_wiki_module = _component("wiki")
+Hd2WikiPlugin = _wiki_module.Hd2WikiPlugin
 
 __all__ = ["Hd2SuitePlugin"]
 
@@ -71,6 +72,11 @@ class Hd2SuitePlugin(Star):
                 await getattr(sub, attr)()
             except Exception as error:
                 logger.warning(f"[HD2] 子系统 terminate 异常：{type(error).__name__}: {error}")
+
+        _release_modules(_ROOT)
+        for path, before in _previous_paths.items():
+            while sys.path.count(path) > before:
+                sys.path.remove(path)
 
     # ── 优先级 1100：命令日志埋点（先于一切） ──
     @filter.event_message_type(filter.EventMessageType.ALL, priority=1100)
@@ -126,7 +132,24 @@ class Hd2SuitePlugin(Star):
         async for reply in self._wiki.keyword_trigger(event):
             yield reply
 
-    @wiki_button_handler
+    @filter.on_llm_request()
+    async def suite_wiki_chat_request(self, event, req):
+        await self._wiki.ground_chat_with_wiki(event, req)
+
+    @filter.on_llm_response()
+    async def suite_wiki_chat_response(self, event, response):
+        await self._wiki.polish_chat_response(event, response)
+
+    @filter.llm_tool(name=_wiki_module.WIKI_LOOKUP_TOOL)
+    async def suite_wiki_chat_lookup(self, event, query: str):
+        """查询《绝地潜兵2》中文 Wiki，核实装备、敌人、机制或背景资料。
+
+        Args:
+            query(string): 要查询的 Wiki 主题或明确词条名
+        """
+        return await self._wiki.wiki_chat_lookup(event, query)
+
+    @_wiki_module.wiki_button_handler
     @request_scope
     async def suite_wiki_button(self, event: AstrMessageEvent):
         async for reply in self._wiki.on_button_action(event):
@@ -141,4 +164,5 @@ class Hd2SuitePlugin(Star):
     # ── 群消息：进群欢迎 ──
     @filter.event_message_type(filter.EventMessageType.GROUP_MESSAGE)
     async def suite_welcome(self, event: AstrMessageEvent):
-        await self._welcome.on_group_message(event)
+        async for reply in self._welcome.on_group_message(event):
+            yield reply

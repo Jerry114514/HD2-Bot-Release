@@ -343,6 +343,8 @@ def _structure_detail(row, blasts):
 
 
 def _verdict_text(verdict, structure):
+    if verdict.get("reason") == "outside-demolition-range":
+        return f"该距离不可拆毁，最大距离 {verdict['maxDistance']:.2f} m"
     if verdict.get("ok"):
         distance = float(verdict.get("maxDistance") or 0)
         return "可拆毁（命中即可）" if distance <= 0 else f"可拆毁，最大距离 {distance:.2f} m"
@@ -375,7 +377,7 @@ def _format_result(view):
         else:
             text += f"：DF {result['df']}"
         text += "｜" + _verdict_text(result["verdict"], structure)
-        if value is not None:
+        if value is not None and result["verdict"].get("reason") != "badr":
             need = structure.get("df")
             text += "｜" + ("达到门槛" if value >= need else f"还差 {need - value} DF")
         lines.append(text)
@@ -527,6 +529,8 @@ def build_view(args, run_bridge):
                 run_bridge("demolitionAt", {"blast": blast["name"], "distance": distance})
                 if distance is not None else None
             )
+            if verdict.get("ok") and distance_df is not None and distance_df < structure["df"]:
+                verdict = {**verdict, "ok": False, "reason": "outside-demolition-range"}
             results.append({
                 "mode": "爆炸 · " + blast["name"],
                 "df": blast["df"],
@@ -544,10 +548,12 @@ def build_view(args, run_bridge):
         "structure": structure,
         "results": results,
         "distance": distance,
+        "mode": mode,
     }
     if structure:
         view["text"] = _format_result(view)
     else:
+        view["view_mode"] = "distance_curve"
         lines = [f"💥 {source['name']}", f"距离：{distance:g} m"]
         for result in results:
             lines.append(

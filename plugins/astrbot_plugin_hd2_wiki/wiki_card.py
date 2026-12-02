@@ -14,7 +14,7 @@ import time
 from PIL import Image, ImageDraw, ImageOps
 from astrbot_plugin_hd2_common.ui.tokens import CARD, CARD2, W, PAD, BG, TEXT, GOLD, MUTE, LINE, F
 from astrbot_plugin_hd2_common.ui.frame import _hud_head
-from astrbot_plugin_hd2_common.ui.pages import save_pages
+from astrbot_plugin_hd2_common.ui.pages import card_lock, save_pages
 from astrbot_plugin_hd2_common.ui.typography import measure
 from astrbot_plugin_hd2_common.paths import plugin_cache_dir
 from astrbot_plugin_hd2_common.data import atomic_json
@@ -160,4 +160,5 @@ def render_wiki_card(keyword, out_dir=None, data=None):
 
     out = os.path.join(directory, f"wiki_{digest[:16]}_long.png")
     caption = f"Wiki · helldivers.wiki.gg 中文站 · 页面版本 #{value.get('rev', '0')}"
-    return _render_long_cached(out, out + ".meta", digest, draw, y, caption)
+    with card_lock(out):
+        return _render_long_cached(out, out + ".meta", digest, draw, y, caption)

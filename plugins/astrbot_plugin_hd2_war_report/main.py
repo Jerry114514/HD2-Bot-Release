@@ -10,9 +10,11 @@ try:
     from astrbot.api.event import MessageChain
 except ImportError:
     from astrbot.core.message.message_event_result import MessageChain
-from astrbot.api.star import Context, Star
+from astrbot.api.star import Context
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+from astrbot_plugin_hd2_common.registration import plugin_bindings
+from astrbot_plugin_hd2_common.access import excluded_target
 from astrbot_plugin_hd2_common.delivery import prepare  # noqa: E402
 from astrbot_plugin_hd2_common import api_watch, commands, data, errors, orders
 from astrbot_plugin_hd2_common.paths import plugin_data_dir
@@ -61,7 +63,10 @@ def event_fields(event):
             "user": str(event.get_sender_id() or ""), "platform": str(getattr(event, "unified_msg_origin", "") or "")}
 
 
-class Hd2WarReportPlugin(Star):
+PluginBase, register_handler = plugin_bindings(__package__)
+
+
+class Hd2WarReportPlugin(PluginBase):
     def __init__(self, context: Context):
         super().__init__(context)
         self._warm_task = None
@@ -76,7 +81,7 @@ class Hd2WarReportPlugin(Star):
             os.path.join(str(state_dir), "mo_seen.json")
         )
 
-    @filter.event_message_type(filter.EventMessageType.ALL)
+    @register_handler(filter.event_message_type(filter.EventMessageType.ALL))
     @request_scope
     async def keyword_trigger(self, event: AstrMessageEvent):
         parsed = commands.parse_event(event)
@@ -114,6 +119,8 @@ class Hd2WarReportPlugin(Star):
                         self._api_state.subscribe,
                         getattr(event, "unified_msg_origin", ""),
                         view.document.get("_issue_revision"),
+                        group_id=getattr(event.message_obj, "group_id", None),
+                        platform_name=event.get_platform_name(),
                     )
                 items, mode = await prepare(event, plugin="war_report", view=view, text=view.text,
                                             plain=plain, render_fn=commands.render_result)
@@ -186,14 +193,27 @@ class Hd2WarReportPlugin(Star):
     async def _notify_api_sessions(self, issue):
         if self.context is None or not issue:
             return
+        revision = str(issue.get("revision") or "")
+        targets = []
+        for origin in self._api_state.pending_sessions(revision):
+            adapter, group, platform_name = self._api_state.target_scope(origin)
+            if not platform_name:
+                # Older state only stored the origin. Resolve the active instance
+                # to keep OneBot group numbers and official QQ OpenIDs separate.
+                platform = getattr(self.context, "get_platform_inst", lambda _: None)(adapter)
+                if platform is not None:
+                    platform_name = platform.meta().name
+            if excluded_target(adapter, group, platform_name) is None:
+                targets.append(origin)
+        if not targets:
+            return
         view = await blocking(commands.result, "api", doc=issue)
         images = None
         try:
             images = await blocking(commands.render_result, view)
         except Exception as error:
             logger.warning(f"[HD2] API 通知图片不可用，回退文字：{type(error).__name__}")
-        revision = str(issue.get("revision") or "")
-        for origin in self._api_state.pending_sessions(revision):
+        for origin in targets:
             try:
                 chain = MessageChain()
                 if images:

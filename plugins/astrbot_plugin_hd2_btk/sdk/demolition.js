@@ -87,15 +87,29 @@ const BLASTS = [
 const findS = (n) => STRUCTURES.find((x) => x.name === n) || STRUCTURES.find((x) => n && n.indexOf(x.name) >= 0);
 const findB = (n) => BLASTS.find((x) => x.name === n) || BLASTS.find((x) => n && n.indexOf(x.name) >= 0);
 
+/** Inclusive outermost distance that still meets a positive DF threshold. */
+function maxDistanceFor(b, need) {
+  if (need === b.df) return b.r1;
+  const ratio = need / b.df;
+  const x = b.giant ? Math.sqrt(1 - ratio) : Math.pow(1 - ratio, 2);
+  return b.r1 + x * (b.r2 - b.r1);
+}
+
 /** 距离 d 处的拆毁值（截尾取整） */
 function demolitionAt(blast, d) {
   const b = typeof blast === 'string' ? findB(blast) : blast;
   if (!b) throw new Error('未知爆炸');
   if (d <= b.r1) return b.df;
   if (d > b.r2) return 0;
-  const x = (d - b.r1) / (b.r2 - b.r1);
-  const f = b.giant ? 1 - x * x : 1 - Math.sqrt(x);
-  return Math.floor(b.df * f);
+  // Compare integer thresholds using the same inclusive endpoint as canDemolish.
+  // Applying the inverse formula and then floor() loses a point at some endpoints.
+  let low = 0, high = Math.floor(b.df);
+  while (low < high) {
+    const need = Math.ceil((low + high) / 2);
+    if (d <= maxDistanceFor(b, need)) low = need;
+    else high = need - 1;
+  }
+  return low;
 }
 
 /** 能否拆毁；返回 {ok, reason, maxDistance} */
@@ -107,10 +121,7 @@ function canDemolish(blastName, structureName) {
   if (b.df < s.df) {
     return { ok: false, reason: s.hp ? 'demolition-insufficient-has-hp' : 'demolition-insufficient', need: s.df, hp: s.hp || null };
   }
-  if (b.df === s.df) return { ok: true, maxDistance: b.r1, need: s.df };
-  const ratio = s.df / b.df;
-  const x = b.giant ? Math.sqrt(1 - ratio) : Math.pow(1 - ratio, 2);
-  return { ok: true, maxDistance: b.r1 + x * (b.r2 - b.r1), need: s.df };
+  return { ok: true, maxDistance: maxDistanceFor(b, s.df), need: s.df };
 }
 
 module.exports = { STRUCTURES, BLASTS, demolitionAt, canDemolish };

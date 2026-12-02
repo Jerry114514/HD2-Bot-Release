@@ -9,6 +9,7 @@ import json
 import os
 import re
 import shlex
+import shutil
 import signal
 import subprocess
 import sys
@@ -43,60 +44,88 @@ def configured(path):
 
 
 def _exe_variants(path):
-    """同一可执行文件的等价写法（含符号链接真实路径），避免误判"""
-    out = {normalized(path)}
-    try:
-        out.add(normalized(os.path.realpath(str(path or ""))))
-    except OSError:
-        pass
-    return out
+    if not path:
+        return set()
+    path = str(path)
+    if not os.path.dirname(path):
+        path = shutil.which(path) or path
+    path = configured(path)
+    return {path, normalized(os.path.realpath(path))}
 
 
-def _is_snowluma(record):
-    """OneBot 协议端（SnowLuma）进程判定：exe 在协议端目录下，或命令行含 snowluma/index.mjs"""
+def _script_argument(record):
     argv = record.get("Argv")
-    if argv is not None:
-        parts = [str(v) for v in argv]
-    else:
+    if argv is None:
         try:
-            parts = shlex.split(record.get("CommandLine") or "", posix=False)
+            argv = shlex.split(record.get("CommandLine") or "", posix=False)
         except ValueError:
-            return False
-    joined = " ".join(parts).lower()
-    if "snowluma" in joined or "index.mjs" in joined:
-        return True
-    sdir = configured(cfg.get("snowluma", "dir", default="")).lower()
-    return bool(sdir) and sdir in normalized(record.get("ExecutablePath") or "").lower()
+            return ""
+    args = iter(argv[1:])
+    for value in args:
+        arg = str(value).strip('"')
+        if arg in ("-X", "-W"):
+            next(args, None)
+        elif arg in ("-u", "-O", "-OO", "-B", "-I", "-E", "-s", "-S", "-b", "-bb"):
+            continue
+        else:
+            if arg == "--":
+                arg = str(next(args, "")).strip('"')
+            return normalized(arg) if arg and not arg.startswith("-") else ""
+    return ""
+
+
+def _snowluma_entry(record, directory, script):
+    if not directory or not script:
+        return False
+    entry = normalized(os.path.join(directory, "index.mjs"))
+    if os.path.isabs(script):
+        return script == entry
+    if record.get("WorkingDirectory"):
+        return normalized(os.path.join(record["WorkingDirectory"], script)) == entry
+    # Windows launcher.bat invokes "node ./index.mjs". CIM has no cwd field.
+    # Check the parent command shell's exact launcher path before claiming it.
+    if os.name != "nt" or script != "index.mjs":
+        return False
+    parent = record.get("Parent") or {}
+    if os.path.basename(normalized(parent.get("ExecutablePath"))) != "cmd.exe":
+        return False
+    command = re.search(r"(?:^|\s)/[ck]\s+(.+)$", parent.get("CommandLine") or "", re.I)
+    return bool(command and normalized(command[1].strip().strip('"')) ==
+                normalized(os.path.join(directory, "launcher.bat")))
 
 
 def matches(record, kind):
     exe = normalized(record.get("ExecutablePath"))
     if not exe:
         return False
+    script = _script_argument(record)
     if kind == "napcat":
-        # 协议端端口（5099）由 SnowLuma 的 node 进程持有；QQ.exe 本体不监听该端口
-        return _is_snowluma(record) or exe == configured(cfg.get("snowluma", "qq_exe", default=""))
-    expected = cfg.get("astrbot", "exe", default="")
-    if kind == "astrbot" and expected and exe in _exe_variants(expected):
-        return True
-    python = configured(cfg.get("astrbot", "python", default=sys.executable))
-    if exe not in (_exe_variants(python) | _exe_variants(sys.executable)):
+        directory = configured(cfg.get("snowluma", "dir", default=""))
+        return os.path.basename(exe) in ("node", "node.exe") and _snowluma_entry(record, directory, script)
+    if script and not os.path.isabs(script):
+        cwd = record.get("WorkingDirectory")
+        script = normalized(os.path.join(cwd, script)) if cwd else ""
+    python = cfg.get("astrbot", "python", default=sys.executable)
+    interpreters = _exe_variants(python)
+    if kind == "webui":
+        interpreters.update(_exe_variants(sys.executable))
+        if os.name == "nt":
+            for path in tuple(interpreters):
+                if os.path.basename(path) == "python.exe":
+                    interpreters.add(os.path.join(os.path.dirname(path), "pythonw.exe"))
+        return exe in interpreters and script == configured(cfg.resolve("scripts/hd2_webui.py"))
+    if kind != "astrbot":
         return False
-    # Linux 下由 /proc/<pid>/cmdline 提供 Argv；Windows 走 CommandLine 字符串
-    argv = record.get("Argv")
-    if argv is not None:
-        args = [normalized(v) for v in argv]
-    else:
-        try:
-            args = [normalized(v) for v in shlex.split(record.get("CommandLine") or "", posix=False)]
-        except ValueError:
-            return False
-    script = cfg.resolve("scripts/hd2_webui.py") if kind == "webui" else os.path.join(cfg.get("astrbot", "app_dir", default=""), "launch_backend.py")
-    if configured(script) in args:
+    launcher = _exe_variants(cfg.get("astrbot", "exe", default=""))
+    if exe in launcher and exe not in interpreters:
         return True
-    # launch_backend.py 未必在 app_dir 下（如 D:\AstrBot\backend\launch_backend.py）：
-    # exe 已匹配配置的 python 时，命令行含 launch_backend.py 即认定为本项目 AstrBot 后端
-    return kind == "astrbot" and any(a.lower().endswith("launch_backend.py") for a in args)
+    entries = launcher - interpreters
+    app = configured(cfg.get("astrbot", "app_dir", default=""))
+    if app:
+        entries.add(normalized(os.path.join(app, "launch_backend.py")))
+        if os.path.basename(app).lower() == "app":
+            entries.add(normalized(os.path.join(os.path.dirname(app), "launch_backend.py")))
+    return exe in interpreters and script in entries
 
 
 def select(records, owners, kind):
@@ -126,7 +155,15 @@ def verified_pids(kind):
         return []
     ids = sorted({int(pid) for pid in owners})
     clause = " or ".join(f"ProcessId={pid}" for pid in ids)
-    records = _query('Get-CimInstance Win32_Process -Filter "' + clause + '" | Select-Object ProcessId,ExecutablePath,CommandLine | ConvertTo-Json -Compress')
+    records = _query('Get-CimInstance Win32_Process -Filter "' + clause + '" | Select-Object ProcessId,ParentProcessId,ExecutablePath,CommandLine | ConvertTo-Json -Compress')
+    if kind == "napcat":
+        parents = {int(r["ParentProcessId"]) for r in records if r.get("ParentProcessId")}
+        if parents:
+            clause = " or ".join(f"ProcessId={pid}" for pid in parents)
+            rows = _query('Get-CimInstance Win32_Process -Filter "' + clause + '" | Select-Object ProcessId,ExecutablePath,CommandLine | ConvertTo-Json -Compress')
+            by_pid = {int(row["ProcessId"]): row for row in rows}
+            for record in records:
+                record["Parent"] = by_pid.get(record.get("ParentProcessId"))
     return select(records, owners, kind)
 
 
@@ -137,11 +174,20 @@ def stop(kind):
             for pid in pids:
                 try:
                     os.kill(pid, signal.SIGTERM)
-                except OSError:
+                except ProcessLookupError:
                     pass
         else:
             subprocess.run(["powershell", "-NoProfile", "-Command", "Stop-Process -Id " + ",".join(map(str, pids)) + " -Force -ErrorAction Stop"], check=True, capture_output=True, timeout=15)
     return pids
+
+
+def listening_status(kind, ready_message):
+    try:
+        if verified_pids(kind):
+            return ready_message
+    except (RuntimeError, OSError, subprocess.SubprocessError) as error:
+        return f"⚠️ 端口 {port(kind)} 正在监听，无法核实为当前实例（{error}）"
+    return f"⚠️ 无法确认端口 {port(kind)} 的监听实例"
 
 
 # ============ Linux 实现（/proc） ============
@@ -177,47 +223,40 @@ def _proc_record(pid):
         exe = os.readlink(os.path.join(proc_dir, "exe"))
         with open(os.path.join(proc_dir, "cmdline"), "rb") as f:
             argv = [a.decode("utf-8", "replace") for a in f.read().split(b"\0") if a]
-        return {"ProcessId": pid, "ExecutablePath": exe, "Argv": argv}
+        try:
+            cwd = os.readlink(os.path.join(proc_dir, "cwd"))
+        except OSError:
+            cwd = None
+        return {"ProcessId": pid, "ExecutablePath": exe, "Argv": argv, "WorkingDirectory": cwd}
     except OSError:
         return None
 
 
 def _posix_verified_pids(kind):
-    """/proc 版 verified_pids：只返回校验通过且与配置匹配的 pid；
-    端口被无关进程占用时不抛错、不纳入结果（stop 不会误杀）。"""
-    try:
-        inodes = _listening_inodes(port(kind))
-        if not inodes:
-            return []
-        owners = []
-        for entry in os.listdir("/proc"):
-            if not entry.isdigit():
-                continue
-            pid = int(entry)
-            fddir = os.path.join("/proc", entry, "fd")
+    """Every listening socket must have an identifiable owner before stopping anything."""
+    inodes = _listening_inodes(port(kind))
+    if not inodes:
+        return []
+    owners = set()
+    identified = set()
+    for entry in os.listdir("/proc"):
+        if not entry.isdigit():
+            continue
+        fddir = os.path.join("/proc", entry, "fd")
+        try:
+            fdnames = os.listdir(fddir)
+        except OSError:
+            continue
+        for fd in fdnames:
             try:
-                fdnames = os.listdir(fddir)
+                target = os.readlink(os.path.join(fddir, fd))
             except OSError:
                 continue
-            for fd in fdnames:
-                try:
-                    target = os.readlink(os.path.join(fddir, fd))
-                except OSError:
-                    continue
-                m = re.match(r"socket:\[(\d+)\]", target)
-                if m and int(m.group(1)) in inodes:
-                    owners.append(pid)
-                    break
-        selected = []
-        for pid in sorted(set(owners)):
-            record = _proc_record(pid)
-            if record is None:
-                continue  # 无权限读取（他人进程）：跳过，绝不误杀
-            try:
-                if matches(record, kind):
-                    selected.append(pid)
-            except Exception:
-                continue
-        return selected
-    except Exception:
-        return []
+            match = re.fullmatch(r"socket:\[(\d+)\]", target)
+            if match and int(match.group(1)) in inodes:
+                owners.add(int(entry))
+                identified.add(int(match.group(1)))
+    if identified != inodes:
+        raise RuntimeError("无法核实监听端口的所有者，请在对应实例中管理该服务")
+    records = [record for pid in owners if (record := _proc_record(pid)) is not None]
+    return select(records, owners, kind)

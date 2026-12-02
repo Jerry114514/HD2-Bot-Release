@@ -101,14 +101,17 @@ class PluginPathsTests(unittest.TestCase):
             paths.plugin_data_dir("")
 
     def test_runtime_constants_never_point_into_plugin_install_dir(self):
+        # Some modules have already captured these paths during test discovery.
+        for key, value in self._saved_env.items():
+            if value is not None:
+                os.environ[key] = value
         import astrbot_plugin_hd2_common.data as common_data
         import astrbot_plugin_hd2_common.diagnostics as diagnostics
 
-        install_dir = str((ROOT / "plugins").resolve())
-        for label, value in (("data.CACHE", common_data.CACHE), ("diagnostics.LOG_FILE", diagnostics.LOG_FILE)):
-            resolved = os.path.abspath(str(value))
-            self.assertFalse(resolved.startswith(install_dir), f"{label} 仍写在插件安装目录: {resolved}")
-            self.assertIn("plugin_data", resolved, label)
+        base = paths.plugin_data_dir("astrbot_plugin_hd2_common", create=False).resolve()
+        self.assertFalse(base.is_relative_to((ROOT / "plugins").resolve()))
+        self.assertEqual(Path(common_data.CACHE).resolve(), base / "cache")
+        self.assertEqual(Path(diagnostics.LOG_FILE).resolve(), base / "logs" / "commands.jsonl")
 
 
 if __name__ == "__main__":

@@ -6,8 +6,8 @@ import sys
 import time
 sys.path.insert(0,os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from astrbot.api.event import filter
-from astrbot.api.star import Star
 from astrbot_plugin_hd2_common import commands, errors
+from astrbot_plugin_hd2_common.registration import plugin_bindings
 from astrbot_plugin_hd2_common.search import normalize
 from astrbot_plugin_hd2_common.runtime import blocking, singleflight, text_reply, request_scope
 from astrbot_plugin_hd2_common.sources import (
@@ -57,10 +57,6 @@ async def _scan_all_variants(deadline=None):
     rows={key:[] for key in VARIANT_CN}
     unknown=set(); warnings=[]
     source=OFFICIAL_API_URL
-    planets=await blocking(_fetch_json,PLANETS_URL,timeout=_remaining(deadline),extra_headers=PLANET_HEADERS)
-    if not isinstance(planets,list) or any(not isinstance(p,dict) or not isinstance(p.get("index"),int) or not isinstance(p.get("name"),str) for p in planets):
-        raise ValueError("星球名称数据不完整")
-    names={p["index"]:p["name"] for p in planets}
     try:
         status=_validate_status(await blocking(_fetch_official,f"/api/WarSeason/{OFFICIAL_WAR_ID}/Status",timeout=_remaining(deadline)))
     except (OSError,ValueError,RuntimeError):
@@ -68,6 +64,22 @@ async def _scan_all_variants(deadline=None):
         live=await blocking(_fetch_json,LIVE_API_URL,timeout=_remaining(deadline))
         status=_validate_status(live.get("warStatus") if isinstance(live,dict) else None,effects=False)
     indices={c["planetIndex"] for c in status["campaigns"]}
+    names = dict(_scan_cache.get("names", {}))
+    for campaign in status["campaigns"]:
+        planet = campaign.get("planet") or {}
+        if isinstance(planet, dict) and planet.get("name"):
+            names[campaign["planetIndex"]] = str(planet["name"])
+    if indices.difference(names):
+        try:
+            planets = await blocking(_fetch_json, PLANETS_URL,
+                                     timeout=min(3, _remaining(deadline)), extra_headers=PLANET_HEADERS)
+            if isinstance(planets, list):
+                names.update({p["index"]: p["name"] for p in planets if isinstance(p, dict)
+                              and isinstance(p.get("index"), int) and isinstance(p.get("name"), str)
+                              and p["name"].strip()})
+                _scan_cache["names"] = names
+        except (OSError, ValueError, RuntimeError):
+            pass  # Structured effects identify planets by index even without translated names.
     if "planetActiveEffects" in status:
         _validate_status(status)
         known={normalize(cn):key for key,cn in VARIANT_CN.items()}
@@ -80,8 +92,10 @@ async def _scan_all_variants(deadline=None):
                 unknown.add(effect_id);continue
             key=known.get(normalize(label))
             if key:
-                name=names.get(effect["index"],str(effect["index"]))
+                name=names.get(effect["index"],f"星球 #{effect['index']}")
                 if name not in rows[key]: rows[key].append(name)
+    elif indices and not indices.intersection(names):
+        warnings.append("缺少星球名称，无法读取备用页面")
     elif indices:
         from playwright.async_api import async_playwright
         sem=asyncio.Semaphore(2)
@@ -119,30 +133,41 @@ async def _scan_all_variants(deadline=None):
     return result
 
 
-class Hd2VariantQueryPlugin(Star):
-    @filter.event_message_type(filter.EventMessageType.ALL)
+async def query_variant(term):
+    query = normalize(term)
+    key = next((key for key, cn in VARIANT_CN.items() if query in (normalize(key), normalize(cn))), None)
+    if key is None:
+        return "请使用 /变种 名称，支持：" + "、".join(VARIANT_CN.values()), None
+    deadline = time.monotonic() + 20
+    scan = await asyncio.wait_for(singleflight(("variants",), lambda: _scan_all_variants(deadline)), 20)
+    names = _load_planet_cn_map()
+    found = scan["variants"][key]
+    lines = [names.get(planet.upper(), planet) + "——" + VARIANT_CN[key] for planet in found]
+    if not found:
+        lines.append("在当前已支持的效果映射内，未发现该变种的活动战役。" if scan["complete"]
+                     else "数据覆盖不完整，尚不能判断是否存在该变种的活动战役。")
+    if not scan["complete"]:
+        lines.append("部分星球/效果尚未确认；请核对原始数据。")
+    lines.extend([f"范围：活动战役；支持 {len(VARIANT_CN)} 类变种",
+                  "来源：" + scan["source"], "采集时间：" + scan["fetched_at"]])
+    return "\n".join(lines), scan
+
+
+PluginBase, register_handler = plugin_bindings(__package__)
+
+
+class Hd2VariantQueryPlugin(PluginBase):
+    @register_handler(filter.event_message_type(filter.EventMessageType.ALL))
     @request_scope
     async def keyword_trigger(self,event):
         parsed=commands.parse_event(event)
         if not parsed or parsed[0]!="variant": return
-        query=normalize(parsed[1])
-        key=next((k for k,cn in VARIANT_CN.items() if query in (normalize(k),normalize(cn))),None)
-        if key is None:
-            yield text_reply(event, "请使用 /变种 名称，支持："+"、".join(VARIANT_CN.values()))
-            event.stop_event();return
         try:
-            deadline=time.monotonic()+20
-            scan=await asyncio.wait_for(singleflight(("variants",),lambda:_scan_all_variants(deadline)),20)
-            names=_load_planet_cn_map()
-            found=scan["variants"][key]
-            lines=[names.get(p.upper(),p)+"——"+VARIANT_CN[key] for p in found]
-            if not found:
-                lines.append("在当前已支持的效果映射内，未发现该变种的活动战役。" if scan["complete"] else "数据覆盖不完整，尚不能判断是否存在该变种的活动战役。")
-            if not scan["complete"]: lines.append("部分星球/效果尚未确认；请核对原始数据。")
-            lines.extend(["范围：活动战役；支持 "+str(len(VARIANT_CN))+" 类变种", "来源："+scan["source"],"采集时间："+scan["fetched_at"]])
-            yield text_reply(event, "\n".join(lines))
-            hd2_log("generated",plugin="variant",source=scan["source"],source_time=scan["source_time"],
-                    detail={"complete":scan["complete"],"unknown_effects":scan["unknown_effects"],"warnings":scan["warnings"]})
+            text, scan = await query_variant(parsed[1])
+            yield text_reply(event, text)
+            if scan is not None:
+                hd2_log("generated",plugin="variant",source=scan["source"],source_time=scan["source_time"],
+                        detail={"complete":scan["complete"],"unknown_effects":scan["unknown_effects"],"warnings":scan["warnings"]})
         except Exception as error:
             yield text_reply(event, errors.friendly("variant", error))
         finally:

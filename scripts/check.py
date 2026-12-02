@@ -3,6 +3,7 @@ import argparse
 import ast
 import importlib.util
 import json
+import os
 from pathlib import Path
 import subprocess
 import sys
@@ -14,13 +15,12 @@ sys.path.insert(0, str(ROOT / "plugins"))
 
 def preflight(path):
     import hd2_config as cfg
-    import os
     os.environ["HD2_CONFIG"] = str(path)
     value = cfg.load_config(force=True)
-    mode = value["bot"]["platform"]
+    mode = cfg.norm_platform(value["bot"]["platform"])
     if mode not in ("napcat", "qq_official"):
         raise ValueError("bot.platform 无效")
-    if mode in ("napcat", "snowluma", "onebot") and not value.get("snowluma", {}).get("access_token"):
+    if mode == "napcat" and not value.get("snowluma", {}).get("access_token"):
         raise ValueError("协议端（SnowLuma）缺少 snowluma.access_token；请在本机配置，勿提交凭据")
     if not value["astrbot"].get("data_dir"):
         raise ValueError("请指定 astrbot.data_dir")
@@ -114,6 +114,8 @@ def main():
     if args.config:
         preflight(args.config)
         return
+    # Importing a real SDK can initialize its default templates and preferences.
+    os.environ.setdefault("ASTRBOT_ROOT", str(ROOT / ".qa-artifacts" / "offline-root"))
     for path in [*ROOT.glob("*.py"), *ROOT.joinpath("plugins").rglob("*.py"), *ROOT.joinpath("scripts").glob("*.py")]:
         ast.parse(path.read_text(encoding="utf-8-sig"),filename=str(path))
     check_text_layout()

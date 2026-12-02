@@ -81,6 +81,20 @@ class DemolitionTests(unittest.TestCase):
         self.assertEqual(curve["results"][0]["distanceDf"], 27)
         self.assertFalse(curve["results"][0]["verdict"]["ok"])
 
+    def test_requested_distance_controls_result_and_curve_only_renders(self):
+        prefix = "爆炸 NUX-223 地狱火炸弹"
+        for distance, expected in ((17, True), (30, False)):
+            view = demolition.build_view(f"{prefix} 巨石 距离={distance}", run_bridge)
+            self.assertEqual(view["results"][0]["verdict"]["ok"], expected)
+            self.assertIn("达到拆毁门槛" if expected else "均不能拆毁", view["text"])
+            self.assertEqual(view["results"][0]["verdict"]["maxDistance"], 17)
+        self.assertIn("该距离不可拆毁", demolition_card._result_text(view["results"][0])[0])
+        curve = demolition.build_view(f"{prefix} 距离=30", run_bridge)
+        self.assertEqual(curve["results"][0]["distanceDf"], 0)
+        with tempfile.TemporaryDirectory() as tmp:
+            with Image.open(demolition_card.render_demolition_card(curve, tmp)) as image:
+                self.assertEqual(image.format, "PNG")
+
     def test_demolition_card_renders_png(self):
         view = demolition.build_view("NUX-223 地狱火炸弹 巨石", run_bridge)
         with tempfile.TemporaryDirectory() as temp:

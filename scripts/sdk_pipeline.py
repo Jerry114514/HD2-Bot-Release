@@ -20,7 +20,7 @@ sys.path[:0] = [str(ROOT), str(ROOT / "plugins")]
 
 
 def main():
-    sandbox = ROOT / ".qa-artifacts/sdk-pipeline"
+    sandbox = Path(os.environ.get("HD2_SDK_TEST_DIR", ROOT / ".qa-artifacts/sdk-pipeline")).resolve()
     sandbox.mkdir(parents=True, exist_ok=True)
     os.chdir(sandbox)
     os.environ["ASTRBOT_ROOT"] = str(sandbox)
@@ -144,7 +144,7 @@ def main():
         scheduler.stages[2].agent_sub_stage.process = no_default_llm
 
         async def check(text, platform="qq_official", mention=True, private=False, expected=True, image_pages=0,
-                        reply_prefix=None, contains=None):
+                        reply_prefix=None, contains=None, stopped=True):
             nonlocal count
             event = CaptureEvent(text, platform, mention, private)
             await scheduler.execute(event)
@@ -161,7 +161,7 @@ def main():
                         assert not any(isinstance(c, Plain) and c.text.startswith(("⚠️", ":(")) for c in chain), chain
                     if contains is not None:
                         assert contains in reply, (text, reply)
-            assert event.is_stopped(), text
+            assert event.is_stopped() == stopped, text
             count += 1
             return event
 
@@ -208,10 +208,10 @@ def main():
                 # NapCat list and an explicitly configured official list still block.
                 await check("/roll", "qq_official")
                 await check("/roll", "qq_official_webhook")
-                await check("/roll", "aiocqhttp", expected=False)
+                await check("/roll", "aiocqhttp", expected=False, stopped=False)
                 settings["platform"] = "qq_official"
-                await check("/roll", "qq_official", expected=False)
-                await check("/roll", "qq_official_webhook", expected=False)
+                await check("/roll", "qq_official", expected=False, stopped=False)
+                await check("/roll", "qq_official_webhook", expected=False, stopped=False)
                 settings["groups"] = ["fixture-group"]
                 await check("/roll", "qq_official")
                 await check("/roll", "qq_official_webhook")

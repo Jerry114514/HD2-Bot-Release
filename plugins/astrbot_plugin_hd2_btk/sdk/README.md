@@ -2,6 +2,8 @@
 
 绝地潜兵 2 武器击杀计算器（v8）的引擎包，给 QQ 机器人 / 后端用。零依赖，Node 直接 require。
 
+Bot 仓库在提交 `dd8aa420` 引入拆毁模块。当前副本让 `demolitionAt` 与 `demolition` 使用同一组包含端点的距离门槛，避免浮点取整使最远距离少算 1 点拆毁力。
+
 ## 快速开始
 \`\`\`js
 const sdk = require('./index.js');

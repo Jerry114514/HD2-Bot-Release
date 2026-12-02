@@ -11,7 +11,6 @@ import unicodedata
 
 from astrbot.api import logger
 from astrbot.api.event import filter
-from astrbot.api.star import Star
 
 HERE = Path(__file__).resolve().parent
 SDK = HERE / "sdk"
@@ -22,6 +21,7 @@ _PLUGINS_PARENT = str(HERE.parent)
 if _PLUGINS_PARENT not in sys.path:
     sys.path.insert(0, _PLUGINS_PARENT)
 
+from astrbot_plugin_hd2_common.registration import plugin_bindings
 from astrbot_plugin_hd2_common.commands import parse_event  # noqa: E402
 from astrbot_plugin_hd2_common import errors  # noqa: E402
 from astrbot_plugin_hd2_common.data import setting  # noqa: E402
@@ -714,8 +714,11 @@ def render(view):
     return render_btk_card(view)
 
 
-class Hd2BtkPlugin(Star):
-    @filter.event_message_type(filter.EventMessageType.ALL)
+PluginBase, register_handler = plugin_bindings(__package__)
+
+
+class Hd2BtkPlugin(PluginBase):
+    @register_handler(filter.event_message_type(filter.EventMessageType.ALL))
     @request_scope
     async def keyword_trigger(self, event):
         parsed = parse_event(event)
