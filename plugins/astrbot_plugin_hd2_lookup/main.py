@@ -167,8 +167,17 @@ class Hd2LookupPlugin(PluginBase):
                          group=_gid(event), user=_uid(event))
             chain = _help_chain(event, paths)
             if chain:
-                yield event.chain_result(chain)
-                mode = "image"
+                try:
+                    yield event.chain_result(chain)
+                    mode = "image"
+                except Exception as error:  # 个别适配器不接受混合链：拆成图片 + 文本
+                    logger.warning(f"[HD2] lookup 组合消息不可用，拆分发送：{type(error).__name__}")
+                    _log("fallback", plugin="lookup", detail="chain-" + type(error).__name__,
+                         group=_gid(event), user=_uid(event))
+                    for path in paths:
+                        yield event.image_result(path)
+                    yield text_reply(event, HELP_LINKS)
+                    mode = "text"
             else:
                 yield text_reply(event, help_text() + "\n\n" + HELP_LINKS)
                 mode = "text"

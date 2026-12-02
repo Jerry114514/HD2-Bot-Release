@@ -119,6 +119,20 @@ class EventCommandTests(unittest.TestCase):
             outputs, _ = asyncio.run(run("", "user-42"))  # 私聊不加 @
             self.assertEqual([type(p).__name__ for p in outputs[0][1]], ["Image", "Plain"])
 
+    def test_help_falls_back_to_separate_messages_when_chain_rejected(self):
+        async def run():
+            event = Event("/help")
+            event.message_obj.message_str = "/help"
+            with patch.object(event, "chain_result", side_effect=ValueError("chain unsupported")):
+                return [item async for item in lookup.Hd2LookupPlugin(None).keyword_trigger(event)]
+        with tempfile.TemporaryDirectory() as temp, patch.object(diagnostics, "LOG_FILE", str(Path(temp) / "log")), \
+             patch.object(lookup, "_render_help_card", return_value="card.png"), \
+             patch.object(lookup, "_build_help_text", return_value="help"):
+            outputs = asyncio.run(run())
+            self.assertEqual([kind for kind, _ in outputs], ["image", "text"])
+            self.assertEqual(outputs[0][1], "card.png")
+            self.assertIn("helldivers.wiki.gg", outputs[1][1])
+
     def test_help_plain_mode_appends_links(self):
         async def collect():
             event = Event("/help 文字")
