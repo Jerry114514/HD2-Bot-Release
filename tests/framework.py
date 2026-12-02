@@ -1,4 +1,5 @@
 """Small event contract doubles; no QQ transport or production framework state."""
+import base64
 import sys
 import types
 
@@ -30,6 +31,10 @@ def install():
     class Component:
         def __init__(self, *args, **kwargs):
             self.__dict__.update(kwargs)
+    class Image(Component):
+        @classmethod
+        def fromBytes(cls, data):
+            return cls(file="base64://" + base64.b64encode(data).decode("ascii"))
     class TextPart:
         """Stand-in for ``astrbot.core.agent.message.TextPart``."""
 
@@ -61,8 +66,9 @@ def install():
     modules["astrbot.api.star"].Context = object
     modules["astrbot.api.star"].register = decorator
     for name in ("astrbot.api.message_components", "astrbot.core.message.components"):
-        for cls in ("At", "Plain", "Reply", "Image", "ActionRow", "ButtonInteraction"):
+        for cls in ("At", "Plain", "Reply", "ActionRow", "ButtonInteraction"):
             setattr(modules[name], cls, type(cls, (Component,), {}))
+        modules[name].Image = Image
         class _CallbackAction(Component):
             pass
         class _Button(Component):
@@ -114,3 +120,4 @@ class Event:
         self.sent.append(chain)
     def plain_result(self,text):return Result(("text",text))
     def image_result(self,path):return ("image",path)
+    def chain_result(self,components):return Result(("chain",components))

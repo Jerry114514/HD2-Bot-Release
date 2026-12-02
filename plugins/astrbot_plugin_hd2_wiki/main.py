@@ -2,10 +2,12 @@
 import os
 import sys
 import asyncio
+import base64
 import time
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from astrbot.api import logger
 from astrbot.api.event import filter
+from astrbot.api.message_components import Image
 try:
     from astrbot.api.message_components import ActionRow, Button
 except ImportError:  # AstrBot 4.29.3 supports numbered text replies.
@@ -324,11 +326,11 @@ class Hd2WikiPlugin(PluginBase):
             if menu.state == "publishing":
                 choices.discard(menu)
 
-    async def _send_interaction_images(self, event, images):
+    async def _send_interaction_image(self, event, png):
         """QQ 4.29.4 ignores Image components on clicks. Reply with the click's event ID."""
         source = event.message_obj.raw_message
         event_id = getattr(source, "event_id", None)
-        upload = getattr(event, "upload_group_and_c2c_media", None)
+        upload = getattr(event, "upload_group_and_c2c_image", None)
         if not event_id or not callable(upload):
             return False
         scene = getattr(source, "scene", "")
@@ -340,18 +342,14 @@ class Hd2WikiPlugin(PluginBase):
             post = event.bot.api.post_c2c_message
         else:
             return False
-        paths = images if isinstance(images, (list, tuple)) else [images]
         try:
-            for seq, path in enumerate(paths, 1):
-                media = await upload(str(path), file_type=1, srv_send_msg=False, **recipient)
-                receipt = await post(**recipient, event_id=event_id, msg_seq=seq, msg_type=7,
-                                     media={"file_info": media["file_info"]})
-                if not receipt:
-                    return False
+            media = await upload(base64.b64encode(png).decode("ascii"), file_type=1, **recipient)
+            receipt = await post(**recipient, event_id=event_id, msg_seq=1, msg_type=7,
+                                 media={"file_info": media["file_info"]})
+            return bool(receipt)
         except Exception as error:
             logger.warning(f"[HD2] Wiki 按钮被动回复图片失败，改发词条正文：{type(error).__name__}")
             return False
-        return True
 
     async def _lookup_and_reply(self, event, keyword, plain, menu=None, selected=None, owns_menu=False):
         try:
@@ -370,15 +368,16 @@ class Hd2WikiPlugin(PluginBase):
                         search={"status": value["status"], "candidate_count": len(value["candidates"]),
                                 **value.get("diagnostics", {})})
                 return
-            images = None
+            png = None
             is_official = event.get_platform_name() in OFFICIAL
-            if not plain and value["status"] in ("resolved", "ok") and time.monotonic() < deadline:
+            if (not plain and value["status"] in ("resolved", "ok")
+                    and value.get("table_status") != "unavailable" and time.monotonic() < deadline):
                 # 全量渲染（含全部表格/行/完整单元格）耗时随页面大小增长，
                 # 给渲染阶段独立的 60s 预算，不再复用抓取阶段的剩余 deadline
                 render_deadline = time.monotonic() + 60
                 try:
-                    images = await asyncio.wait_for(wiki_blocking(render, keyword, {**value, "deadline": render_deadline}),
-                                                    timeout=60)
+                    png = await asyncio.wait_for(wiki_blocking(render, keyword, {**value, "deadline": render_deadline}),
+                                                 timeout=60)
                 except Exception as error:
                     logger.warning(f"[HD2] Wiki图片不可用：{type(error).__name__}")
             text = format_text(value)
@@ -395,15 +394,14 @@ class Hd2WikiPlugin(PluginBase):
                 and getattr(event, "get_button_interaction", lambda: None)() is not None
             )
             delivered_mode = "text"
-            if images:
+            if png:
                 if is_official_interaction:
-                    if await self._send_interaction_images(event, images):
+                    if await self._send_interaction_image(event, png):
                         delivered_mode = "image"
                     else:
                         yield text_reply(event, text)
                 else:
-                    for image in images if isinstance(images, list) else [images]:
-                        yield event.image_result(image)
+                    yield event.chain_result([Image.fromBytes(png)])
                     delivered_mode = "image"
             else:
                 yield text_reply(event, text)

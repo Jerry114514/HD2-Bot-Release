@@ -1,7 +1,5 @@
 """Independent MediaWiki lookup and optional table extraction."""
-import hashlib
 import json
-import os
 import re
 import sys
 import time
@@ -11,10 +9,7 @@ from pathlib import Path
 import contextvars
 from functools import lru_cache
 from html import unescape
-from collections import OrderedDict
-import threading
 from astrbot_plugin_hd2_common.data import get_json
-from astrbot_plugin_hd2_common.paths import plugin_cache_dir
 from astrbot_plugin_hd2_common.search import match_name, natural, normalize, models, RULE_VERSION
 
 try:  # AstrBot 运行时只允许使用框架提供的 logger
@@ -34,13 +29,10 @@ except Exception:  # 离线工具/单元测试：框架不可用时退化为 std
 
     logger = _StderrLogger()
 
-# 缩略图/缓存一律写插件数据目录（data/plugin_data/astrbot_plugin_hd2_wiki），不写安装目录。
-CACHE_DIR = str(plugin_cache_dir("astrbot_plugin_hd2_wiki", create=False))
 WIKI_API = "https://helldivers.wiki.gg/zh/api.php"
 WIKI_HOME = "https://helldivers.wiki.gg/zh"
 FETCH_TIMEOUT = 8
 TEXT_LIMIT = 30000         # 正文字符上限（2026-11 全量渲染：基本等于不截断，仅防异常超大页）
-THUMB_BOX = 236            # 主图框边长
 
 # wiki 界面/维护残留（extract 双保险逐行过滤）
 WIKI_JUNK_RE = re.compile(
@@ -49,8 +41,6 @@ WIKI_JUNK_RE = re.compile(
 
 _request = contextvars.ContextVar("wiki_query", default=None)
 CATALOGUE = Path(__file__).with_name("names.json")
-_resolutions = OrderedDict()
-_resolution_lock = threading.Lock()
 
 
 @lru_cache(maxsize=2)
@@ -90,7 +80,7 @@ def _wiki_get(params):
             raise ValueError("Wiki 页面列表不完整")
     start = time.monotonic()
     try:
-        return get_json(url, ttl=120, timeout=remaining(), validate=validate, stats=_request.get())
+        return get_json(url, ttl=0, timeout=remaining(), validate=validate, stats=_request.get())
     finally:
         state = _request.get()
         if state is not None:
@@ -213,12 +203,7 @@ def wiki_lookup(keyword, include_tables=True, deadline=None, selected=None):
         if len(exact)>1:
             result.update(status="ambiguous", candidates=exact, search_complete=True)
             return result
-        resolution_key = (WIKI_API,normalize(kw),result["catalogue_version"],RULE_VERSION)
-        with _resolution_lock:
-            cached = _resolutions.get(resolution_key)
-        cached = cached if selected is None and cached and time.monotonic()-cached[0]<60 else None
-        target = selected["title"] if selected is not None else exact[0]["title"] if exact else cached[1] if cached else kw
-        state["resolution_cache"] = bool(cached)
+        target = selected["title"] if selected is not None else exact[0]["title"] if exact else kw
         selected_id = selected.get("pageid") if selected is not None else None
         pages = _pages(_page_query(target, selected_id))
         page = pages[0] if pages else None
@@ -234,10 +219,6 @@ def wiki_lookup(keyword, include_tables=True, deadline=None, selected=None):
                 return result
         if selected is None and _valid(page) and models(kw) and models(kw) != models(page["title"]):
             result.update(status="ambiguous",candidates=[_candidate(page,"型号与目标冲突，请确认",1)])
-            return result
-        if _valid(page) and cached and page["pageid"] != cached[2]:
-            with _resolution_lock: _resolutions.pop(resolution_key,None)
-            result.update(status="ambiguous",candidates=[_candidate(page,"缓存目标已变化，请确认",1)])
             return result
         if _valid(page) and exact and page["pageid"] != exact[0]["pageid"]:
             result.update(status="ambiguous",candidates=[_candidate(page,"名称目录目标已变化，请确认",1)])
@@ -288,22 +269,20 @@ def wiki_lookup(keyword, include_tables=True, deadline=None, selected=None):
                 return result
         result.update(status="resolved",title=page["title"],pageid=page["pageid"],url=page.get("fullurl",result["url"]),
             rev=str((page.get("revisions") or [{}])[0].get("revid") or page.get("lastrevid") or "0"),search_complete=True)
-        if selected is None:
-            with _resolution_lock:
-                _resolutions[resolution_key] = (time.monotonic(),page["title"],page["pageid"])
-                _resolutions.move_to_end(resolution_key)
-                while len(_resolutions)>128: _resolutions.popitem(last=False)
         result["text"], result["truncated"] = _clean_extract(page.get("extract"))
         if include_tables:
-            result["thumb"] = (page.get("thumbnail") or {}).get("source")
             try:
-                from .tables import extract
-                tables, bad = extract(_html(page))
-                result.update(tables=tables,table_status="unsupported" if bad else "available" if tables else "none",
-                              unsupported_tables=bad)
-            except (OSError, ValueError, RuntimeError, ImportError) as error:
+                from .tables import read_article
+                article = read_article(_html(page), TEXT_LIMIT)
+                result.update(article)
+                thumb = article["thumb"] or (page.get("thumbnail") or {}).get("source")
+                if thumb:
+                    result["thumb"] = urllib.parse.urljoin(result["url"], thumb)
+                result["table_status"] = ("unsupported" if article["unsupported_tables"] else
+                                          "available" if article["tables"] else "none")
+            except (OSError, ValueError, RuntimeError, ImportError):
                 result["table_status"] = "unavailable"
-                result["warnings"].append("表格暂不可用："+type(error).__name__)
+                result["warnings"].append("Wiki 页面排版暂不可用，显示本次取得的文字。")
         return result
     except (OSError, ValueError, RuntimeError) as error:
         if len(exact) == 1 and exact[0].get("verified") and selected is None:
@@ -403,46 +382,22 @@ def _clean_extract(ext):
     return text, truncated
 
 def _fetch_thumb(src, deadline=None):
-    """下载页面主图（只收 png/jpg/jpeg 位图；svg 交给无图版式）→ 本地缓存路径或 None"""
+    """Read the article's lead bitmap into memory for this render only."""
     if not src:
         return None
     parsed = urllib.parse.urlparse(src)
     if parsed.scheme != "https" or not (parsed.hostname or "").endswith(".wiki.gg"):
         return None
     low = src.split("?")[0].lower()
-    if not low.endswith((".png", ".jpg", ".jpeg")):
+    if not low.endswith((".png", ".jpg", ".jpeg", ".webp")):
         return None
-    ext = ".png" if low.endswith(".png") else ".jpg"
-    cache_file = os.path.join(CACHE_DIR, "wiki",
-                              "thumb_" + hashlib.md5(src.encode()).hexdigest()[:16] + ext)
-    if os.path.exists(cache_file) and os.path.getsize(cache_file) > 500:
-        try:
-            from PIL import Image
-            with Image.open(cache_file) as cached: cached.verify()
-            return cache_file
-        except (OSError, ValueError):
-            pass
     try:
-        os.makedirs(os.path.dirname(cache_file), exist_ok=True)
         req = urllib.request.Request(src, headers={"User-Agent": "HD2Bot/1.0 (wiki-card)"})
         timeout = min(FETCH_TIMEOUT, deadline-time.monotonic()) if deadline else FETCH_TIMEOUT
         if timeout <= 0: return None
         with urllib.request.urlopen(req, timeout=timeout) as r:
             data = r.read(8*1024*1024+1)
-        if len(data)>8*1024*1024: return None
-        if len(data) < 500:
-            return None
-        import io
-        from PIL import Image
-        with Image.open(io.BytesIO(data)) as fetched: fetched.verify()
-        import tempfile
-        fd, tmp = tempfile.mkstemp(dir=os.path.dirname(cache_file),prefix=".thumb_")
-        try:
-            with os.fdopen(fd,"wb") as stream: stream.write(data)
-            os.replace(tmp,cache_file)
-        finally:
-            if os.path.exists(tmp): os.unlink(tmp)
-        return cache_file
+        return data if 0 < len(data) <= 8*1024*1024 else None
     except Exception as e:
         logger.warning(f"[HD2-Wiki] 主图下载失败: {e}")
         return None

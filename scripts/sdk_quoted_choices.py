@@ -30,7 +30,7 @@ async def check_quoted_choices(modules, scheduler, Event, sandbox):
     count = 0
     clock = [0]
     with patch.object(wiki, "wiki_lookup", side_effect=lookup), \
-         patch.object(wiki, "render", return_value=str(sandbox / "fixture.png")), \
+         patch.object(wiki, "render", return_value=(sandbox / "fixture.png").read_bytes()), \
          patch.object(choices, "clock", side_effect=lambda: clock[0]), \
          patch.object(modules["guard"], "setting", side_effect=lambda *k, default=None:
                       True if k[-1] == "allow_chat" else default), \

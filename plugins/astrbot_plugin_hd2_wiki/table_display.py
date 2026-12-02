@@ -1,7 +1,7 @@
 """Conservative display-only compaction; the extracted source stays intact."""
 
 
-def _filled(value):
+def has_value(value):
     # Zero, false, None/N/A, dashes and explicit unknowns are source values.
     return bool(str(value).translate({ord(c): None for c in "\u200b\u200c\u200d\ufeff"}).strip())
 
@@ -13,7 +13,7 @@ def compact(table):
     Unknown/unsupported layouts retain their original representation.
     """
     rows = table.get("rows", [])
-    if not rows or not any(_filled(cell) for row in rows for cell in row):
+    if not rows or not any(has_value(cell) for row in rows for cell in row):
         return None
     width = max(map(len, rows))
     flags = table.get("headers", [])
@@ -31,7 +31,7 @@ def compact(table):
         return table
     key_value = table.get("kind") == "key_value" and width == 2
     payload = [i for i, row in enumerate(rows) if not headings[i] and any(
-        _filled(cell) and not flags[i][c] and not (key_value and c == 0)
+        has_value(cell) and not flags[i][c] and not (key_value and c == 0)
         for c, cell in enumerate(row))]
     if not payload:
         return None
@@ -66,7 +66,7 @@ def compact(table):
 
     indices = sorted(keep)
     # Column headers alone do not make an otherwise empty column useful.
-    columns = [c for c in range(width) if any(_filled(rows[i][c]) for i in payload)]
+    columns = [c for c in range(width) if any(has_value(rows[i][c]) for i in payload)]
     if has_origins:
         retained = []
         for c in columns:
