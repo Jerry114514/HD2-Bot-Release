@@ -69,14 +69,13 @@ def wait_port(port: int, timeout: int = 90) -> bool:
 
 def start_astrbot() -> str:
     if port_listen(int(_g("astrbot", "webui_port", default=6185))):
-        instance.verified_pids("astrbot")
-        return "✅ 已配置实例的 Dashboard 正在监听"
+        return instance.listening_status("astrbot", "✅ 已配置实例的 Dashboard 正在监听")
     exe = _g("astrbot", "exe", default="")
     if not exe or not os.path.exists(exe):
         hint = ("（Linux 下可将 astrbot.exe 配置为可执行启动脚本，"
                 "如 AstrBot 官方 CLI 或自建的 wrapper.sh）" if os.name != "nt" else "")
         return f"⚠️ 未找到 AstrBot（config.json 的 astrbot.exe），跳过{hint}"
-    subprocess.Popen([exe])
+    subprocess.Popen([exe], env=dict(os.environ, HD2_PROJECT_DIR=_ROOT))
     if wait_port(int(_g("astrbot", "webui_port", default=6185)), 90):
         return "ℹ️ Dashboard 已监听，平台认证请在 AstrBot 中确认"
     return "⚠️ AstrBot 启动中，WebUI 尚未就绪（稍后可用）"
@@ -91,8 +90,7 @@ def start_snowluma() -> str:
     if instance.platform() != "napcat":
         return "ℹ️ 官方平台模式，跳过协议端"
     if port_listen(instance.port("napcat")):
-        instance.verified_pids("napcat")
-        return "✅ SnowLuma 已在运行（WebUI " + str(instance.port("napcat")) + "）"
+        return instance.listening_status("napcat", f"✅ SnowLuma 已在运行（WebUI {instance.port('napcat')}）")
     sdir = _g("snowluma", "dir", default="")
     launcher = os.path.join(sdir, "launcher.bat" if os.name == "nt" else "launcher.sh")
     if not sdir or not os.path.exists(launcher):
@@ -123,13 +121,13 @@ def start_snowluma() -> str:
 
 def start_webui() -> str:
     if port_listen(int(_g("webui", "port", default=8630))):
-        instance.verified_pids("webui")
-        return "✅ 当前 Web 控制台已在运行"
+        return instance.listening_status("webui", "✅ 当前 Web 控制台已在运行")
     py = _g("astrbot", "python", default="python")
     pyw = py
     extra = {}
     if os.name == "nt":
-        pyw = py.replace("python.exe", "pythonw.exe") if py.lower().endswith("python.exe") else py
+        if os.path.basename(py).lower() == "python.exe":
+            pyw = os.path.join(os.path.dirname(py), "pythonw.exe")
         extra["creationflags"] = getattr(subprocess, "DETACHED_PROCESS", 0) | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
     else:
         extra["start_new_session"] = True

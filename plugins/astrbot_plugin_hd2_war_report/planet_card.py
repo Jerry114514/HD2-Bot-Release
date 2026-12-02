@@ -512,9 +512,8 @@ def _tactical_column(column, objectives):
         column.paragraph("该星球暂未形成可执行的包围、对弈或星域解放条件。", F(17), DIM)
 
 
-def _draw_planet(c, data, planet, name):
+def _draw_planet(c, data, planet, name, rate):
     state = shared.campaign_state(data, planet)
-    rate = planet_rate_view(data, planet, state)
     c.header("星球指挥台", "PLANET COMMAND")
     width = c.width - c.pad * 2
     hero = draw_planet_card(planet, width, data=data, state=state, rate=rate, title_cn=name)
@@ -598,20 +597,24 @@ def _draw_planet(c, data, planet, name):
         c.paragraph("当前无环境词条", F(18), DIM)
 
 
-def render_planet_card(slug, title_cn=None, out_dir=None):
+def render_planet_card(slug, title_cn=None, out_dir=None, *, rate=None):
     try:
         data = _site_get(DATA_URL)
         key = shared.planet_key(slug)
         planet = next((pl for pl in data.get("planets") or [] if shared.planet_key(pl.get("name")) == key), None)
         if planet is None:
             return None
+        if rate is None:
+            with shared.snapshot_scope(data):
+                rate = planet_rate_view(data, planet)
         rev = f"planet-tactical-v2:layout{PLANET_CARD_LAYOUT_VERSION}:{data.get('fetchedAt')}:{key}:{title_cn or ''}"
+        rev += json.dumps(rate, sort_keys=True)
         out = os.path.join(out_dir or CACHE_DIR, "planet_" + key.replace(" ", "_") + ".png")
 
         def draw(_dr, img):
             name = _planet_display_name(slug, title_cn, _starmap_cn_map(), planet.get("name"))
             c = Canvas()
-            _draw_planet(c, data, planet, name)
+            _draw_planet(c, data, planet, name, rate)
             picture, height = c.done()
             img.paste(picture)
             return height

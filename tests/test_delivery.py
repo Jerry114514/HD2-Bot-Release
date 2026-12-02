@@ -9,6 +9,52 @@ import sync_plugins
 
 
 class DeliveryTests(unittest.TestCase):
+    def test_invalid_primary_uses_newer_disk_or_mirror_without_poisoning_cache(self):
+        from datetime import datetime, timezone
+        from io import BytesIO
+
+        now = data.timestamp("2026-12-02T03:00:00Z")
+        primary, mirror = "https://one.invalid/data.json", "https://two.invalid/data.json"
+        config = {("data", "news_json_url"): primary, ("data", "backup_json_url"): mirror}
+        ages = {primary: 120, mirror: 60}
+        calls = []
+
+        def fetch(request, **_kwargs):
+            url = request.full_url
+            calls.append(url)
+            age = ages[url]
+            if age is None:
+                raise OSError("offline")
+            observed = datetime.fromtimestamp(now - age, timezone.utc).isoformat()
+            return BytesIO(json.dumps({"planets": [], "fetchedAt": observed}).encode())
+
+        with tempfile.TemporaryDirectory() as tmp, patch.object(data, "CACHE", Path(tmp)), \
+                patch.object(data, "setting", side_effect=lambda *k, default=None: config.get(k, default)), \
+                patch.object(data, "urlopen", side_effect=fetch), patch.object(data.time, "time", return_value=now):
+            initial = commands.result("campaigns").document
+            self.assertEqual(calls, [primary])
+            cache = next(Path(tmp).glob("site_*.json"))
+            ages[primary] = 10800
+            result = data.site_doc(force=True)
+            self.assertEqual(calls[-2:], [primary, mirror])
+            self.assertEqual(result["_hd2"]["source"], mirror)
+            self.assertGreater(data.timestamp(result["fetchedAt"]), data.timestamp(initial["fetchedAt"]))
+            ages.update({primary: -301, mirror: None})
+            for recover_disk in (False, True):
+                if recover_disk:
+                    data._site_records.pop(cache, None)
+                fallback = data.site_doc(force=True)
+                self.assertTrue(fallback["_hd2"]["stale"])
+                self.assertEqual(fallback["fetchedAt"], result["fetchedAt"])
+                self.assertEqual(json.loads(cache.read_text())["document"]["fetchedAt"], result["fetchedAt"])
+            for age in (3600, -300):
+                ages[primary] = age
+                # A boundary snapshot is accepted even when it's the only source.
+                cache.unlink(missing_ok=True)
+                data._site_records.pop(cache, None)
+                accepted = data.site_doc(force=True)
+                self.assertEqual(now - data.timestamp(accepted["fetchedAt"]), age)
+
     def test_sync_dry_run_and_preserve_runtime_configuration(self):
         with tempfile.TemporaryDirectory() as temp:
             target=Path(temp)/"plugins"

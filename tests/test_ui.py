@@ -1,14 +1,20 @@
 # -*- coding: utf-8 -*-
 """common.ui 基建：Token 感知换行、流式画布测高与缓存页脚。"""
 import os
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
 import tempfile
+import time
 import unittest
+from unittest.mock import Mock, patch
 
 from test_core import ROOT  # noqa: F401  (adds project root and plugins to sys.path)
 
 from PIL import Image, ImageDraw
 
 from astrbot_plugin_hd2_common.ui import layout, pages, typography
+from astrbot_plugin_hd2_common import paths
+from astrbot_plugin_hd2_common.ui import card_cache
 from astrbot_plugin_hd2_common.ui import tokens as T
 
 
@@ -78,6 +84,56 @@ class CanvasTests(unittest.TestCase):
 
 
 class PagesTests(unittest.TestCase):
+    def test_shared_render_lock_released_after_concurrent_requests(self):
+        with tempfile.TemporaryDirectory() as temp:
+            out = os.path.join(temp, "card.png")
+            calls = Mock(return_value=80)
+            def render(_):
+                return pages.render_cached(out, "", "shared", calls, width=320, tall=110)
+            with ThreadPoolExecutor(max_workers=4) as pool:
+                files = list(pool.map(render, range(8)))
+            self.assertEqual(len(set(files)), 1)
+            calls.assert_called_once()
+            self.assertNotIn(os.path.abspath(files[0]), pages._render_locks)
+
+    def test_prune_old_generated_pairs_preserves_recent_uploads_and_exports(self):
+        with tempfile.TemporaryDirectory() as temp, \
+                patch.dict(os.environ, {"HD2_PLUGIN_DATA_DIR": temp}), \
+                patch.dict(paths._RESOLVED, {}, clear=True), \
+                patch.object(card_cache, "MAX_CARDS", 2), \
+                patch.object(card_cache, "SWEEP_INTERVAL", 0):
+            cache = paths.plugin_cache_dir("astrbot_plugin_hd2_roll", create=True)
+            export = Path(temp, "gallery")
+            def render(directory, revision):
+                return Path(pages.render_cached(str(directory / "card.png"), "", revision,
+                                                lambda dr, img: 70, width=320, tall=120))
+            old = time.time() - card_cache.DELIVERY_GRACE - 100
+            originals = [render(cache, str(i)) for i in range(4)]
+            # All four references can still be used during the delivery grace.
+            self.assertTrue(all(file.exists() for file in originals))
+            for i, file in enumerate(originals):
+                os.utime(str(file) + ".meta", (old + i, old + i))
+            foreign = cache / "manual_1234567890abcdef.png"
+            foreign.write_bytes(b"user-owned")
+            foreign_meta = Path(str(foreign) + ".meta")
+            foreign_meta.write_text("{}", encoding="utf-8")
+            os.utime(foreign_meta, (old - 10, old - 10))
+            self.assertEqual(render(cache, "0"), originals[0])
+            self.assertTrue(originals[0].is_file())
+            self.assertTrue(originals[3].is_file())
+            self.assertFalse(originals[1].exists())
+            self.assertFalse(Path(str(originals[1]) + ".meta").exists())
+            self.assertFalse(originals[2].exists())
+            self.assertEqual(foreign.read_bytes(), b"user-owned")
+            self.assertTrue(foreign_meta.exists())
+
+            exports = []
+            for i in range(4):
+                file = render(export, str(i))
+                os.utime(str(file) + ".meta", (old, old))
+                exports.append(file)
+            self.assertTrue(all(file.is_file() for file in exports))
+
     def test_render_cached_single_page_and_caption(self):
         with tempfile.TemporaryDirectory() as temp:
             out = os.path.join(temp, "card.png")

@@ -165,6 +165,21 @@ class MajorOrderTests(unittest.TestCase):
         self.assertEqual(content["text"], "Assignment English fallback.")
         self.assertEqual(content["source"], "assignment.briefing")
 
+    def test_new_assignment_drops_every_field_from_previous_enrichment(self):
+        doc = major_order_document()
+        doc["dispatches"] = []
+        doc["assignments"]["title"] = "当前指令"
+        doc["major_order"].update(id32=111, title="旧标题", official_message="旧正文",
+                                  banner_image="old-banner", tasks={"items": [
+                                      {"name": "旧目标", "progress": 99, "goal": 100}]})
+        text = commands.result("mo", doc=doc).text
+        self.assertIn("当前指令", text)
+        self.assertIn("Assignment English fallback.", text)
+        self.assertIn("25.6%", text)
+        for obsolete in ("旧标题", "旧正文", "旧目标", "99.0%"):
+            self.assertNotIn(obsolete, text)
+        self.assertNotIn("old-banner", data.major_order_content(doc)["banner_sources"])
+
     def test_matching_major_order_translation_is_last_content_fallback_before_english(self):
         doc = major_order_document()
         doc["dispatches"] = []
@@ -173,6 +188,18 @@ class MajorOrderTests(unittest.TestCase):
         content = data.major_order_content(doc)
         self.assertEqual(content["text"], "当期翻译简版")
         self.assertEqual(content["source"], "major_order.translated_brief")
+
+    def test_raw_war_clock_and_independently_old_tasks_at_rollover(self):
+        doc = major_order_document()
+        doc["assignments"]["startTime"] = 86143210
+        doc["major_order"]["tasks"] = {"id32": 22, "items": [{"name": "旧任务", "goal": 100, "progress": 99}]}
+        text = commands.result("mo", doc=doc).text
+        self.assertIn("25.6%", text)
+        self.assertNotIn("旧任务", text)
+        doc["major_order"]["id32"] = 22
+        doc["dispatches"] = [{"id": 22, "published": "2026-11-03T09:00:00Z", "message": "NEW MAJOR ORDER"}]
+        doc["news"] = [{"id": 22, "official_message": "上一期的晨间公告"}]
+        self.assertEqual(data.major_order_content(doc)["text"], "Assignment English fallback.")
 
     def test_text_and_major_order_card_never_expose_html(self):
         doc = major_order_document()

@@ -11,14 +11,27 @@ import math
 import os
 import tempfile
 import threading
+import weakref
+from contextlib import contextmanager
 from datetime import datetime
 
 from PIL import Image, ImageDraw
 
 from astrbot_plugin_hd2_common.ui.tokens import BG, DIM, F, GOLD, LINE, LINE2, MUTE, PAD, TEXT, W
+from .card_cache import protect_card
 
-_render_locks: dict[str, threading.Lock] = {}
+_render_locks = weakref.WeakValueDictionary()
 _render_lock_guard = threading.Lock()
+
+
+@contextmanager
+def card_lock(out_path):
+    key = os.path.abspath(out_path)
+    with _render_lock_guard:
+        lock = _render_locks.setdefault(key, threading.Lock())
+    with lock:
+        protect_card(key)
+        yield
 
 
 def _doc_meta(document) -> dict:
@@ -122,9 +135,7 @@ def render_cached(out_path, meta_path, rev, draw_fn, page_info=None, column_heig
     out_path = stem + "_" + digest + ".png"
     meta_path = out_path + ".meta"
     os.makedirs(os.path.dirname(out_path) or ".", exist_ok=True)
-    with _render_lock_guard:
-        lock = _render_locks.setdefault(out_path, threading.Lock())
-    with lock:
+    with card_lock(out_path):
         try:
             with open(meta_path, encoding="utf-8") as fh:
                 paths = json.load(fh)["pages"]

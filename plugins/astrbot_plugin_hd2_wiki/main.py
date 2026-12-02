@@ -6,11 +6,12 @@ import time
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from astrbot.api import logger
 from astrbot.api.event import filter
-from astrbot.api.star import Star
 try:
     from astrbot.api.message_components import ActionRow, Button
 except ImportError:  # AstrBot 4.29.3 supports numbered text replies.
     ActionRow = Button = None
+from astrbot_plugin_hd2_common.registration import plugin_bindings
+from astrbot_plugin_hd2_common.access import event_allowed
 from astrbot_plugin_hd2_common.commands import parse_event
 from astrbot_plugin_hd2_common import errors
 from astrbot_plugin_hd2_common.data import setting
@@ -25,26 +26,8 @@ from astrbot_plugin_hd2_common.search import normalize
 from astrbot_plugin_hd2_common.choices import choices, PAGE_SIZE, TTL, OFFICIAL, quote_diagnostics
 from astrbot_plugin_hd2_common.menu_receipts import capture_menu_receipts
 
-GROUP_PLATFORMS = {"aiocqhttp": "napcat", "qq_official": "qq_official", "qq_official_webhook": "qq_official"}
-
-
 def _button_allowed(event):
-    """Enforce adapter and group guard checks on button interactions."""
-    adapter = str(getattr(event, "unified_msg_origin", "")).split(":", 1)[0]
-    selected = setting("bot", "platform_id", default="")
-    if selected and adapter != selected:
-        return False
-    groups = {str(g) for g in setting("bot", "groups", default=[])}
-    if not groups:
-        return True
-    platform_name = event.get_platform_name()
-    group_platform = GROUP_PLATFORMS.get(platform_name)
-    selected_platform = setting("bot", "platform", default="napcat")
-    applies = group_platform is None or group_platform == selected_platform or (
-        group_platform == "napcat" and selected_platform in ("snowluma", "onebot"))
-    if applies and str(getattr(getattr(event, "message_obj", None), "group_id", "")) not in groups:
-        return False
-    return True
+    return event_allowed(event)
 
 
 def _tag_menu_text(text, tag):
@@ -162,7 +145,10 @@ def _append_temp_context(req, text):
     return True
 
 
-class Hd2WikiPlugin(Star):
+PluginBase, register_handler = plugin_bindings(__package__)
+
+
+class Hd2WikiPlugin(PluginBase):
     async def terminate(self):
         choices.clear()
 
@@ -196,9 +182,11 @@ class Hd2WikiPlugin(Star):
             pass
         return ""
 
-    @filter.on_llm_request()
+    @register_handler(filter.on_llm_request())
     async def ground_chat_with_wiki(self, event, req):
         """Inject bounded wiki evidence into ordinary role-play chat."""
+        if not event_allowed(event):
+            return
         try:
             if parse_event(event) or getattr(event, "_hd2_choice", None) is not None:
                 return
@@ -255,9 +243,11 @@ class Hd2WikiPlugin(Star):
             hd2_log("failed", plugin="chat_grounding", detail=type(error).__name__,
                     search={"status": "unavailable"})
 
-    @filter.on_llm_response()
+    @register_handler(filter.on_llm_response())
     async def polish_chat_response(self, event, response):
         """Apply lossless cleanup to chat replies without truncating content."""
+        if not event_allowed(event):
+            return
         if parse_event(event) or getattr(event, "_hd2_choice", None) is not None:
             return
         original = getattr(response, "completion_text", None)
@@ -275,13 +265,15 @@ class Hd2WikiPlugin(Star):
                     detail={"before": len(original), "after": len(polished),
                             "budget": limit, "content_truncated": False})
 
-    @filter.llm_tool(name=WIKI_LOOKUP_TOOL)
+    @register_handler(filter.llm_tool(name=WIKI_LOOKUP_TOOL))
     async def wiki_chat_lookup(self, event, query: str):
         """查询《绝地潜兵2》中文 Wiki。用于核实武器、战备、敌人、机制、背景和专有名词；不要用它查询实时战况。
 
         Args:
             query(string): 要查询的 Wiki 主题或明确词条名
         """
+        if not event_allowed(event):
+            return "此会话未启用 HD2 Wiki 工具。"
         deadline = self._chat_deadline(default=9.0)
         try:
             value = await asyncio.wait_for(
@@ -472,14 +464,13 @@ class Hd2WikiPlugin(Star):
         ):
             yield result
 
-    @wiki_button_handler
+    @register_handler(wiki_button_handler)
     @request_scope
     async def on_button_action(self, event):
         interaction = event.get_button_interaction() if hasattr(event, "get_button_interaction") else None
         if interaction is None or not str(getattr(interaction, "action_id", "") or "").startswith("hd2_wiki:"):
             return
         if not _button_allowed(event):
-            event.stop_event()
             return
         action = choices.handle_button(event, getattr(interaction, "data", None))
         menu = action.menu
@@ -491,7 +482,7 @@ class Hd2WikiPlugin(Star):
                 choices.discard(menu)
             event.stop_event()
 
-    @filter.event_message_type(filter.EventMessageType.ALL)
+    @register_handler(filter.event_message_type(filter.EventMessageType.ALL))
     @request_scope
     async def keyword_trigger(self, event):
         parsed = parse_event(event)

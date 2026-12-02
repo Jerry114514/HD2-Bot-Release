@@ -5,13 +5,14 @@ import time
 
 from astrbot.api import logger
 from astrbot.api.event import AstrMessageEvent, filter
-from astrbot.api.star import Context, Star
+from astrbot.api.star import Context
 
 # 监控埋点（hd2_monitor）：记录执行状态
 import os as _os, sys as _sys
 _MON_PARENT = _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))
 if _MON_PARENT not in _sys.path:
     _sys.path.insert(0, _MON_PARENT)
+from astrbot_plugin_hd2_common.registration import plugin_bindings
 from astrbot_plugin_hd2_common.delivery import prepare  # noqa: E402
 try:
     from astrbot_plugin_hd2_common.diagnostics import hd2_log as _log
@@ -766,7 +767,10 @@ def _translate_planet_info(info: dict) -> str:
 
 
 
-class Hd2PlanetInfoPlugin(Star):
+PluginBase, register_handler = plugin_bindings(__package__)
+
+
+class Hd2PlanetInfoPlugin(PluginBase):
     def __init__(self, context: Context) -> None:
         super().__init__(context)
 
@@ -791,7 +795,7 @@ class Hd2PlanetInfoPlugin(Star):
         if re.search(r"@[\w.\-]+", text):
             return True
         return False
-    @filter.event_message_type(filter.EventMessageType.ALL)
+    @register_handler(filter.event_message_type(filter.EventMessageType.ALL))
     @request_scope
     async def keyword_trigger(self, event: AstrMessageEvent):
         parsed = commands.parse_event(event)

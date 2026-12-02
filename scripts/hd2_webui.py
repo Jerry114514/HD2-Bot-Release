@@ -19,6 +19,7 @@ import secrets
 import tempfile
 import subprocess
 import threading
+from dataclasses import dataclass
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 # UTF-8 统一
@@ -74,24 +75,7 @@ WS_INJECT = os.path.join(BASE, "scripts", "ws_inject.py")
 RESTART_HELPER = os.path.join(BASE, "scripts", "restart_webui.py")
 GUIDE_FILE = _cfg.resolve(_g("paths", "guide", d="tables/群使用说明.txt")) if _cfg else os.path.join(BASE, "tables", "群使用说明.txt")
 
-PLUGIN_PLANET = os.path.join(BASE, "plugins", "astrbot_plugin_hd2_planet_info")
-PLUGIN_ROLL = os.path.join(BASE, "plugins", "astrbot_plugin_hd2_roll")
-PLUGIN_VARIANT = os.path.join(BASE, "plugins", "astrbot_plugin_hd2_variant_query")
-PLUGIN_WAR = os.path.join(BASE, "plugins", "astrbot_plugin_hd2_war_report")
-
 APP_PATHS = [p for p in [_g("astrbot", "app_dir", d="")] if p]
-
-import importlib.util
-
-
-def _load_plugin(plugin_dir: str):
-    """按唯一模块名加载插件 main.py，避免 `import main` 的 sys.modules 缓存冲突（多插件同名模块问题）"""
-    path = os.path.join(plugin_dir, "main.py")
-    mod_name = "hd2_plugin_" + str(abs(hash(plugin_dir)))
-    spec = importlib.util.spec_from_file_location(mod_name, path)
-    mod = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(mod)
-    return mod
 
 # ===== 一键启动部署相关（配置化） =====
 ASTRBOT_EXE = _g("astrbot", "exe", d="")
@@ -165,8 +149,7 @@ def _ws_connected():
 def _start_astrbot():
     port = int(_g("astrbot","webui_port",d=6185))
     if _port_listen(port):
-        instance.verified_pids("astrbot")
-        return f"✅ 当前实例已监听 {port}；平台连接状态请在 AstrBot 中确认"
+        return instance.listening_status("astrbot", f"✅ 当前实例已监听 {port}；平台连接状态请在 AstrBot 中确认")
     exe = _cfg.resolve(str(_g("astrbot","exe",d="")))
     if not os.path.isfile(exe):
         return "❌ 未找到已配置的 AstrBot 程序"
@@ -220,7 +203,7 @@ def action_open_webui() -> str:
         return f"❌ 打开失败: {e}"
 
 
-def action_send_guide(group=None) -> str:
+def action_send_guide(group=None) -> dict | str:
     """一键推送：把群聊版使用说明直接发到群"""
     try:
         gid = _target_group(group)
@@ -228,20 +211,18 @@ def action_send_guide(group=None) -> str:
             guide = f.read().strip()
         if not guide:
             return "❌ 使用说明文件为空：" + GUIDE_FILE
-        push = send_msg(guide, gid)
-        return f"📖 使用说明发送结果（目标群 {gid}）\n{push}\n\n──── 内容预览 ────\n{guide[:200]}"
+        return _push_to("📖 使用说明", guide, [gid], guide[:200])
     except Exception as e:
         return f"❌ 推送使用说明失败: {e}"
 
 
-def action_send_guide_to(group_id=None) -> str:
+def action_send_guide_to(group_id=None) -> dict | str:
     """推送使用说明到指定群（未指定时用默认推送群）"""
     try:
         gid = _target_group(group_id)
         with io.open(GUIDE_FILE, encoding="utf-8") as f:
             guide = f.read().strip()
-        push = send_msg(guide, gid)
-        return f"📖 已推送使用说明到群 {gid}\n{push}"
+        return _push_to("📖 使用说明", guide, [gid])
     except Exception as e:
         return f"❌ 推送失败: {e}"
 
@@ -257,10 +238,10 @@ def _push_text_all(title,text):
     groups = [_target_group(g) for g in (_g("bot","groups",d=[]) or [])]
     if not groups:
         return "❌ 未配置推送目标"
-    return title + "\n" + "\n".join(send_msg(text,group) for group in groups)
+    return _push_to(title, text, groups)
 
 
-def action_push_all_report() -> str:
+def action_push_all_report() -> dict | str:
     """战报群发：生成战报推送到所有群"""
     try:
         return _push_text_all("📊 战报群发", _generate_report())
@@ -276,7 +257,7 @@ def action_push_all_campaigns():
     return _push_text_all("战况推送",service.result("campaigns").text)
 
 
-def action_push_all_analysis() -> str:
+def action_push_all_analysis() -> dict | str:
     """LLM 战局分析群发（走 WS 注入拿回复后群发；注入群用当前默认群）"""
     gid = _target_group()
     r = run_sub([PYTHON, WS_INJECT, "/分析", str(gid)], timeout=180)
@@ -656,7 +637,14 @@ def run_sub(args, timeout=180):
     return r
 
 
-def send_msg(text, group_id=None):
+@dataclass(frozen=True)
+class Receipt:
+    group: int
+    status: str
+    message: str
+
+
+def _send_receipt(text, group_id=None):
     gid = _target_group(group_id)
     fd, path = tempfile.mkstemp(prefix="send_",suffix=".txt",dir=TEMP)
     try:
@@ -666,13 +654,54 @@ def send_msg(text, group_id=None):
         try:
             run = run_sub([PYTHON,SEND_SCRIPT,path,str(gid)],timeout=60)
         except subprocess.TimeoutExpired:
-            hd2_log("unknown",plugin="console",group=gid,platform="napcat",detail="发送超时，不能确认平台是否接收")
-            return "⚠️ 发送结果不明，请先核对群消息，不要直接重复发送"
-        ok = run.returncode == 0 and "RESULT: OK" in run.stdout
-        hd2_log("acknowledged" if ok else "failed",plugin="console",group=gid,platform="napcat",detail="平台API已确认" if ok else "未取得成功回执")
-        return f"✅ 平台已确认群 {gid} 的发送请求" if ok else "❌ 未取得发送成功回执：" + (run.stdout or run.stderr)[-300:]
+            receipt = Receipt(gid, "unknown", f"⚠️ 群 {gid} 发送结果不明，请先核对群消息")
+        except OSError as error:
+            receipt = Receipt(gid, "failed", f"❌ 群 {gid} 发送脚本启动失败（{type(error).__name__}）")
+        else:
+            lines = run.stdout.strip().splitlines()
+            marker = lines[-1] if lines else ""
+            if run.returncode == 0 and marker == "RESULT: OK":
+                receipt = Receipt(gid, "acknowledged", f"✅ 平台已确认群 {gid} 的发送请求")
+            elif marker == "RESULT: FAILED" or marker.startswith("RESULT: FILE_NOT_FOUND "):
+                detail = (run.stdout or run.stderr or "").strip()[-300:]
+                receipt = Receipt(gid, "failed", f"❌ 群 {gid} 发送失败：{detail}")
+            else:
+                receipt = Receipt(gid, "unknown", f"⚠️ 群 {gid} 发送结果不明，请先核对群消息")
+        hd2_log(receipt.status, plugin="console", group=gid, platform="napcat", detail=receipt.message)
+        return receipt
     finally:
-        os.unlink(path)
+        try:
+            os.unlink(path)
+        except OSError as error:
+            print(f"发送暂存文件清理失败（{type(error).__name__}）", file=sys.stderr)
+
+
+def send_msg(text, group_id=None):
+    """Text response for callers requesting a single send."""
+    return _send_receipt(text, group_id).message
+
+
+def _push_to(title, text, groups, preview=""):
+    receipts = []
+    for gid in groups:
+        try:
+            receipt = _send_receipt(text, gid)
+        except OSError as error:
+            receipt = Receipt(gid, "failed", f"❌ 群 {gid} 推送准备失败（{type(error).__name__}）")
+            hd2_log(receipt.status, plugin="console", group=gid, platform="napcat", detail=receipt.message)
+        receipts.append(receipt)
+    statuses = {row.status for row in receipts}
+    status = next(iter(statuses)) if len(statuses) == 1 else "partial"
+    output = [title]
+    if len(receipts) > 1:
+        labels = {"acknowledged": "已确认", "failed": "失败", "unknown": "结果不明"}
+        counts = [f"{label} {sum(row.status == key for row in receipts)}" for key, label in labels.items()]
+        output.append("，".join(counts))
+    output.extend(row.message for row in receipts)
+    if preview:
+        output.extend(["", preview])
+    return {"ok": status == "acknowledged", "status": status, "output": "\n".join(output),
+            "deliveries": [{"group": str(row.group), "status": row.status} for row in receipts]}
 
 
 def _generate_report() -> str:
@@ -689,17 +718,12 @@ def _generate_report() -> str:
         return report
 
 
-def action_report(group=None) -> str:
+def action_report(group=None) -> dict | str:
     """生成战报并推送（LLM 翻译，约 30-60 秒）"""
     gid = _target_group(group)
     try:
         report = _generate_report()
-        lines = [f"📊 战报已生成（{len(report)} 字符），目标群 {gid}，推送结果："]
-        lines.append(send_msg(report, gid))
-        lines.append("")
-        lines.append("──── 战报内容 ────")
-        lines.append(report)
-        return "\n".join(lines)
+        return _push_to(f"📊 战报已生成（{len(report)} 字符）", report, [gid], report)
     except Exception as e:
         return f"❌ 战报生成失败：{e}"
 
@@ -709,54 +733,34 @@ def action_roll(group=None,mode="assessment"):
     from astrbot_plugin_hd2_roll.loadout import draw, format_result
     result = draw(mode)
     text = format_result(result)
-    return text + "\n\n" + send_msg(text,gid)
+    return _push_to("配装推送", text, [gid], text)
 
 
 def action_planet(name, group=None):
     gid = _target_group(group)
     view = service.result("planet",name)
-    return view.text + "\n\n" + send_msg(view.text,gid)
+    return _push_to("星球信息", view.text, [gid], view.text)
 
 
-def action_variant(name: str, group=None) -> str:
+def action_variant(name: str, group=None) -> dict | str:
     import asyncio
     try:
         gid = _target_group(group)
         for p in APP_PATHS:
-            sys.path.insert(0, p)
-        variant_mod = _load_plugin(PLUGIN_VARIANT)
-
-        async def run():
-            matched = None
-            for kw, cn in variant_mod.VARIANT_CN.items():
-                if name.strip() == cn or name.strip().upper() == kw:
-                    matched = kw
-                    break
-            if not matched:
-                if "变种" in name or "变异" in name:
-                    return "当前没有该变种的活动战役。"
-                return "⚠️ 未识别该变种名（如：孢裂变种/掠食变种/无脑群氓/生化人/蟑龙/霸王虫/炽灼部队/占领者/喷气旅）"
-            scan = await variant_mod._scan_all_variants()
-            planets = scan.get(matched, [])
-            cn_name = variant_mod.VARIANT_CN[matched]
-            if not planets:
-                return "当前没有该变种的活动战役。"
-            cn_map = variant_mod._load_planet_cn_map()
-            lines = ["目前的变种信息："]
-            for p in planets:
-                p_cn = cn_map.get(p.upper(), p)
-                lines.append(f"{p_cn}——{cn_name}")
-            return "\n".join(lines)
-
-        result = asyncio.run(run())
-        return f"🧬 变种查询（目标群 {gid}）\n" + result + "\n\n推送结果：" + send_msg(result, gid)
+            if p not in sys.path:
+                sys.path.append(p)
+        from astrbot_plugin_hd2_variant_query.main import query_variant
+        text, scan = asyncio.run(query_variant(name))
+        if scan is None:
+            return "⚠️ " + text
+        return _push_to("🧬 变种查询", text, [gid], text)
     except Exception as e:
         return f"❌ 变种查询失败: {e}"
 
 
-def action_custom(text: str, group=None) -> str:
+def action_custom(text: str, group=None) -> dict:
     gid = _target_group(group)
-    return f"📢 自定义消息（目标群 {gid}）\n" + text + "\n\n推送结果：" + send_msg(text, gid)
+    return _push_to("📢 自定义消息", text, [gid], text)
 
 
 def action_inject(cmd: str, group=None) -> str:
@@ -777,7 +781,7 @@ def _extract_reply(out: str) -> str:
     return ""
 
 
-def action_inject_push(cmd: str, group=None) -> str:
+def action_inject_push(cmd: str, group=None) -> dict | str:
     """WS 注入 + 推送：拿到机器人回复后直接推送到目标群"""
     gid = _target_group(group)
     r = run_sub([PYTHON, WS_INJECT, cmd, str(gid)], timeout=90)
@@ -785,8 +789,7 @@ def action_inject_push(cmd: str, group=None) -> str:
     reply = _extract_reply(out)
     if not reply:
         return "❌ 机器人未返回有效回复，未推送。\n\n" + out[-500:]
-    push = send_msg(reply, gid)
-    return f"📤 注入指令: {cmd}（模拟群 {gid}）\n\n机器人模拟回复的推送结果（群 {gid}）\n{push}\n\n──── 回复内容 ────\n{reply}"
+    return _push_to(f"📤 模拟回复推送（{cmd}）", reply, [gid], reply)
 
 
 ACTIONS = {
@@ -1106,7 +1109,9 @@ async function run(action, value, extra) {
       body: JSON.stringify(body),
     });
     const data = await resp.json();
-    head.textContent = data.ok ? '✅ 完成' : '❌ 出错';
+    const sendTitles = {acknowledged:'✅ 平台已确认', unknown:'⚠️ 发送结果不明',
+                       failed:'❌ 发送失败', partial:'⚠️ 各群发送结果见明细'};
+    head.textContent = sendTitles[data.status] || (data.ok ? '✅ 完成' : '❌ 出错');
     b.textContent = data.output || '(无输出)';
   } catch (e) {
     head.textContent = '❌ 网络错误';
@@ -1379,7 +1384,9 @@ class Handler(BaseHTTPRequestHandler):
                     output = fn(group=group)
                 else:
                     output = fn()
-            self._send(200,json.dumps({"ok":not str(output).startswith(("❌","⚠️")),"output":output},ensure_ascii=False))
+            payload = output if isinstance(output, dict) else {
+                "ok": not str(output).startswith(("❌", "⚠️")), "output": output}
+            self._send(200, json.dumps(payload, ensure_ascii=False))
         except (ValueError,UnicodeError) as error:
             self._send(400,json.dumps({"ok":False,"output":str(error)},ensure_ascii=False))
         except Exception as error:

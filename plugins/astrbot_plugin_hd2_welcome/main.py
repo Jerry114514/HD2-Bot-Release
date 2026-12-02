@@ -19,11 +19,16 @@
 import json
 import os
 import time
+import sys
 
 from astrbot.api import logger
 from astrbot.api.event import AstrMessageEvent, filter
 from astrbot.api.message_components import At, Plain
-from astrbot.api.star import Context, Star, register
+from astrbot.api.star import Context
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+from astrbot_plugin_hd2_common.registration import plugin_bindings
+from astrbot_plugin_hd2_common.access import event_allowed
 
 WELCOME_TEXT = (
     "欢迎来到超级地球第 801 舰队，士兵！🫡\n\n"
@@ -48,8 +53,10 @@ CONF_FILE = "welcome_config.json"
 _DEDUPE_TTL = 120  # 秒：同群同员的去重窗口（防协议端重推）
 
 
-@register("astrbot_plugin_hd2_welcome", "Jerry114514", "HD2 进群欢迎", "1.0.0")
-class Hd2WelcomePlugin(Star):
+PluginBase, register_handler = plugin_bindings(__package__)
+
+
+class Hd2WelcomePlugin(PluginBase):
     def __init__(self, context: Context):
         super().__init__(context)
         self._seen = {}  # (gid, uid) -> 上次播报时间戳
@@ -67,10 +74,12 @@ class Hd2WelcomePlugin(Star):
             logger.warning(f"[HD2欢迎] 配置读取失败，按默认行为运行: {e}")
         return {}
 
-    @filter.event_message_type(filter.EventMessageType.GROUP_MESSAGE)
+    @register_handler(filter.event_message_type(filter.EventMessageType.GROUP_MESSAGE))
     async def on_group_message(self, event: AstrMessageEvent):
         """群消息统一入口：快速过滤，只处理进群通知。"""
         from astrbot_plugin_hd2_common.data import setting
+        if not event_allowed(event):
+            return
         bot_platform = str(setting("bot", "platform", default="napcat") or "")
         if event.get_platform_name() != "aiocqhttp" or bot_platform not in ("napcat", "snowluma", "onebot"):
             return

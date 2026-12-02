@@ -9,7 +9,7 @@
 本仓库已作为**单一 AstrBot 插件**发布到插件市场（12 插件合一入口，装一个 = 全部子系统就位）：
 
 1. AstrBot WebUI → 插件市场 → 搜索 **`HD2 战况机器人`**（或 `astrbot_plugin_hd2_suite`）→ 安装
-2. 进入插件安装目录（`data/plugins/HD2-Bot-Release/`），复制 `config.example.json` 为 `config.json` 并填写
+2. 在 AstrBot 的 `data/plugin_data/astrbot_plugin_hd2_suite/` 下创建 `config.json`。首次安装可复制插件包内的 `config.example.json`，再填写平台与群名单。已用旧版的用户请在点击更新前将插件安装目录里的现有 `config.json` 复制到这里，已有同名文件时先核对内容。[迁移命令](docs/部署指南.md#market-config)
 3. 配置 AstrBot 消息平台（OneBot v11 反向 WS 指向 AstrBot）与 LLM Provider（/分析 需要）
 4. 群里发 `/帮助` 验证
 
@@ -22,6 +22,8 @@
 ## 最近更新
 
 > 完整版本记录见 [CHANGELOG.md](CHANGELOG.md)。
+
+- **v1.0.21** 修复插件市场更新、群聊与私聊、战况备用源、星球速率和拆毁距离判定。旧市场安装请先迁移配置，再点击更新。[部署指南](docs/部署指南.md)
 
 - **v1.0.20**：修复 PR #13 合并后 btk 等插件按字母序加载时找不到 `astrbot_plugin_hd2_common` 的导入顺序回归；新增 `test_plugin_bootstrap.py` 守护。
 - **v1.0.19**　`/wiki 焦土` 可直接打开武器词条。同名或模糊结果可点按钮，也可直接回复编号。官方 QQ 按钮适用于 AstrBot 4.29.4，4.29.3 使用文字菜单。常规 Wiki 图片改为 960 像素单栏，说明、任务、表格和双状态对比按实际字高排版。[重要指令样图](docs/images/card-layout-major-order.png)
@@ -121,7 +123,7 @@ python -m pip install -r requirements-browser.txt
 python -m playwright install chromium
 ```
 
-复制 `config.example.json` 为 `config.json`，选择 `bot.platform`：
+仓库部署将 `config.example.json` 复制为项目根的 `config.json`。市场套件使用上面的持久化目录。两种方式都可以通过 `HD2_CONFIG` 指定已有的外置配置。用 `bot.platform` 选择平台。
 
 | 能力 | qq_official | napcat（OneBot 协议端：SnowLuma） |
 | --- | --- | --- |
@@ -137,10 +139,10 @@ python -m playwright install chromium
 
 ### 协议端：SnowLuma（替代 NapCat）
 
-协议端从 NapCat 迁移到 **[SnowLuma](https://github.com/SnowLuma/SnowLuma)**（NapCat 同团队的新一代 OneBot v11 实现）。旧 `napcat.*` 配置段已废弃，统一为 `snowluma.*`；`bot.platform` 填 `napcat` 仍有效（也接受 `snowluma`/`onebot` 别名，运行时归一化）。
+现有 SnowLuma 安装通过 OneBot v11 接入。2026-12-02 核对时，原公开发行仓库已无法访问。以下步骤适用于已持有的发行包。协议端设置使用 `snowluma.*`，`bot.platform` 可填 `napcat`、`snowluma` 或 `onebot`。
 
 1. 安装 Windows 桌面版 QQNT（官方渠道）
-2. 下载 SnowLuma release 的 `win-x64` Full 包，解压到固定目录（如 `C:\SnowLuma`），把路径填入 `snowluma.dir`
+2. 将已有的 SnowLuma `win-x64` Full 包解压到固定目录（如 `C:\SnowLuma`），把路径填入 `snowluma.dir`
 3. 启动 `launcher.bat`（或用本项目「一键启动」自动拉起）；SnowLuma 会自动监视并注入 QQ 进程，QQ 先启或后启均可
 4. 首次启动从其控制台日志取**一次性临时密码**登录 WebUI（默认 `http://127.0.0.1:5099`）；扫码登录在桌面 QQ 窗口完成
 5. 在 SnowLuma WebUI 配置 OneBot 反向 WS 客户端（wsClients）：`ws://127.0.0.1:6199/ws`（指向 AstrBot，role 用 Universal）；再把它生成的 `accessToken` 填入 `config.json` 的 `snowluma.access_token`

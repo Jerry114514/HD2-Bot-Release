@@ -144,7 +144,7 @@ class ApiWatchState:
         sessions = value.get("sessions")
         sessions = {
             origin: row for origin, row in (sessions or {}).items()
-            if self.valid_origin(origin)
+            if self.valid_origin(origin) and isinstance(row, dict)
         } if isinstance(sessions, dict) else {}
         self._state = {
             "schema": 1,
@@ -187,10 +187,15 @@ class ApiWatchState:
         )[:64]
         self._state["sessions"] = dict(keep)
 
-    def subscribe(self, origin, revision=None):
+    def subscribe(self, origin, revision=None, *, group_id=None, platform_name=None):
         with self._lock:
             added = self._add_session(origin, revision, time.strftime("%Y-%m-%dT%H:%M:%S%z"))
             if added:
+                row = self._state["sessions"][str(origin).strip()]
+                if group_id:
+                    row["group_id"] = str(group_id)
+                if platform_name:
+                    row["platform_name"] = str(platform_name)
                 self._trim_sessions()
                 self._save()
             return added
@@ -214,10 +219,19 @@ class ApiWatchState:
                     row = json.loads(line)
                 except (ValueError, TypeError):
                     continue
+                if not isinstance(row, dict):
+                    continue
                 text = str(row.get("text") or "").strip()
                 if not re.match(r"^/api(?:t|文字)?(?:\s|$)", text):
                     continue
-                if self._add_session(row.get("platform"), self._state.get("last_revision"), timestamp):
+                origin = str(row.get("platform") or "").strip()
+                # The persisted revision is a delivery receipt. Replaying an old
+                # command at startup must never acknowledge a pending update.
+                if origin in self._state["sessions"]:
+                    continue
+                if row.get("stage") in {"received", "blocked", "failed", "ignored"}:
+                    continue
+                if self._add_session(origin, self._state.get("last_revision"), timestamp):
                     found += 1
             if found:
                 self._trim_sessions()
@@ -245,6 +259,13 @@ class ApiWatchState:
                 origin for origin, row in (self._state.get("sessions") or {}).items()
                 if origin and (row or {}).get("revision") != revision
             ]
+
+    def target_scope(self, origin):
+        adapter, kind, session = origin.split(":", 2)
+        with self._lock:
+            row = self._state["sessions"].get(origin, {})
+            group = row.get("group_id", session) if kind.casefold() == "groupmessage" else None
+            return adapter, group, row.get("platform_name")
 
     def mark_delivered(self, origin, revision):
         origin = str(origin or "").strip()

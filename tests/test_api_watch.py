@@ -157,6 +157,52 @@ class ApiPushTests(unittest.TestCase):
             )
             self.assertIn(origin, plugin._api_state.pending_sessions(current["revision"]))
 
+    def test_pending_notifications_follow_current_adapter_and_group_configuration(self):
+        with tempfile.TemporaryDirectory() as temp:
+            plugin, legacy_group = self.make_plugin(temp)
+            private = "HD2_QQbot:FriendMessage:personal-session"
+            group_session = "HD2_QQbot:GroupMessage:isolated-member-session"
+            other = "old-adapter:FriendMessage:personal-session"
+            plugin._api_state.subscribe(private, "old")
+            plugin._api_state.subscribe(other, "old")
+            plugin._api_state.subscribe(group_session, "old", group_id="allowed-group", platform_name="qq_official")
+            plugin._api_state = api_watch.ApiWatchState(Path(temp) / "state.json")
+            selected = {"platform_id": "HD2_QQbot", "platform": "qq_official", "groups": ["allowed-group"]}
+            current = issue("new body")
+            def setting(section, key, default=None):
+                return selected.get(key, default) if section == "bot" else default
+            with patch.object(war.data, "setting", side_effect=setting), \
+                 patch.object(commands, "render_result", return_value=None):
+                asyncio.run(plugin._notify_api_sessions(current))
+            recipients = {call.args[0] for call in plugin.context.send_message.await_args_list}
+            self.assertEqual(recipients, {private, group_session})
+            self.assertCountEqual(plugin._api_state.pending_sessions(current["revision"]), [legacy_group, other])
+
+    def test_restart_keeps_failed_delivery_pending_despite_old_command_in_log(self):
+        with tempfile.TemporaryDirectory() as temp:
+            plugin, origin = self.make_plugin(temp)
+            current = issue("new body")
+            plugin.context.send_message.return_value = False
+            with patch.object(api_watch, "fetch_issue60", return_value=current), \
+                 patch.object(commands, "render_result", return_value=None):
+                asyncio.run(plugin._poll_api_watch())
+                restored = war.Hd2WarReportPlugin(plugin.context)
+                restored._api_state = api_watch.ApiWatchState(Path(temp) / "state.json")
+                log = Path(temp) / "commands.jsonl"
+                log.write_text("\n".join(json.dumps(row) for row in (
+                    {"text": "/api", "platform": origin, "stage": "matched"},
+                    {"text": "/api", "platform": ORIGIN_B, "stage": "received"},
+                )), encoding="utf-8")
+                with patch.object(war, "LOG_FILE", str(log)), patch.object(war.data, "setting", return_value=False):
+                    asyncio.run(restored.initialize())
+                self.assertEqual(restored._api_state.pending_sessions(current["revision"]), [origin])
+                plugin.context.send_message.reset_mock()
+                plugin.context.send_message.return_value = True
+                asyncio.run(restored._poll_api_watch())
+                asyncio.run(restored._poll_api_watch())
+                plugin.context.send_message.assert_awaited_once()
+                self.assertEqual(restored._api_state.pending_sessions(current["revision"]), [])
+
     def test_first_poll_establishes_baseline_without_historical_spam(self):
         with tempfile.TemporaryDirectory() as temp:
             context = type("Context", (), {})()

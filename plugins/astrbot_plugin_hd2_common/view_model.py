@@ -14,6 +14,7 @@ class CardDocument:
     document: dict
     query: str = ""
     title_cn: str = ""
+    planet_rate: dict | None = None
 
 
 def names():
@@ -33,9 +34,13 @@ TASK_NAMES = {2: "消灭敌人", 3: "完成任务", 9: "解放星球", 11: "解�
 
 
 def mo_tasks(doc):
-    mo, assignment = doc.get("major_order") or {}, doc.get("assignments") or {}
+    mo, assignment = data.current_major_order(doc), doc.get("assignments") or {}
     enriched = mo.get("tasks") or {}
     rows = enriched.get("items", []) if isinstance(enriched, dict) else enriched
+    if isinstance(enriched, dict) and enriched.get("id32") is not None:
+        order_id = assignment.get("id", mo.get("id32"))
+        if order_id is not None and str(enriched["id32"]) != str(order_id):
+            rows = []
     if rows:
         return [{**row, "name": row.get("name") or row.get("label") or
                  (str(row.get("action") or TASK_NAMES.get(row.get("type"), "任务")) +

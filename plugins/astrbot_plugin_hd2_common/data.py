@@ -45,6 +45,8 @@ _memory = OrderedDict()
 _lock = threading.RLock()
 _inflight = {}
 _snapshot = contextvars.ContextVar("hd2_snapshot", default=None)
+_site_cache_lock = threading.Lock()
+_site_records = OrderedDict()
 
 
 def site_url(path="data.json"):
@@ -142,45 +144,99 @@ def atomic_json(path, value):
             os.unlink(tmp)
 
 
+class _SnapshotOutOfDate(ValueError):
+    pass
+
+
+def _snapshot_epoch(document, max_age):
+    if not isinstance(document, dict) or not isinstance(document.get("planets"), list):
+        raise ValueError("战况快照格式不完整")
+    observed = timestamp(document.get("fetchedAt"))
+    if observed is None:
+        raise ValueError("缺少战况采集时间")
+    if not -300 <= time.time() - observed <= max_age:
+        raise _SnapshotOutOfDate("战况数据已过期或采集时间异常")
+    return observed
+
+
 def site_doc(force=False):
     active = _snapshot.get()
     if active is not None:
         return active
     primary = site_url()
-    mirror = setting("data","backup_json_url",default="")
+    mirror = setting("data", "backup_json_url", default="")
     sources = [primary] + ([mirror] if mirror and mirror != primary else [])
     cache = CACHE / ("site_" + hashlib.sha256(primary.encode()).hexdigest()[:16] + ".json")
-    cached, doc, source, last_error = False, None, primary, None
+    max_age = setting("data", "max_stale_seconds", default=3600)
+    ttl = setting("data", "news_cache_ttl", default=120)
+    best = None
+    out_of_date = False
+
+    def validate(document):
+        return _snapshot_epoch(document, max_age)
+
+    def consider(document, source, cached):
+        nonlocal best, out_of_date
+        try:
+            observed = validate(document)
+        except _SnapshotOutOfDate:
+            out_of_date = True
+            return
+        except ValueError:
+            return
+        if best is None or observed > best[0]:
+            best = observed, document, source, cached
+
     for url in sources:
         try:
-            candidate = get_json(url,ttl=setting("data","news_cache_ttl",default=120),force=force)
-            if not isinstance(candidate,dict) or not isinstance(candidate.get("planets"),list) or timestamp(candidate.get("fetchedAt")) is None:
-                raise ValueError("战况快照格式不完整")
-            doc, source = candidate, url
-            try:
-                atomic_json(cache,{"document":doc,"source":source})
-            except OSError:
-                pass
-            break
-        except (OSError,ValueError) as error:
-            last_error = error
-    if doc is None:
+            document = get_json(url, ttl=ttl, force=force, validate=validate)
+            consider(document, url, False)
+            if best and time.time() - best[0] <= 600:
+                break
+        except _SnapshotOutOfDate:
+            out_of_date = True
+        except (OSError, ValueError):
+            continue
+
+    # Console and bot may save concurrently. Compare the generation while holding
+    # the disk lock so a delayed response cannot replace a newer cached snapshot.
+    from .diagnostics import _process_lock
+
+    def read_record():
         try:
             record = json.loads(cache.read_text(encoding="utf-8"))
-            doc = record.get("document",record)
-            source = record.get("source") if "document" in record else primary
-            cached = True
-        except (OSError,ValueError,AttributeError):
-            raise RuntimeError("暂时无法获取战况数据") from last_error
-    if not isinstance(doc,dict):
-        raise RuntimeError("战况缓存格式错误")
-    observed = timestamp(doc.get("fetchedAt"))
-    age = time.time()-observed if observed is not None else math.inf
-    if age < -300 or age > setting("data","max_stale_seconds",default=3600):
-        raise RuntimeError("战况数据已过期，暂不提供实时结论")
-    doc = copy.deepcopy(doc)
-    doc["_hd2"] = {"source":source,"observed_at":doc["fetchedAt"],"stale":cached or age>600,
-                   "fallback_source":source != primary,"version":doc["fetchedAt"]}
+        except (OSError, ValueError):
+            return None
+        if isinstance(record, dict):
+            consider(record.get("document", record), record.get("source") or primary, True)
+        return record
+
+    with _site_cache_lock:
+        if cache in _site_records:
+            consider(*_site_records[cache], cached=True)
+        try:
+            cache.parent.mkdir(parents=True, exist_ok=True)
+            with _process_lock(cache):
+                record = read_record()
+                if best is not None:
+                    latest = {"document": best[1], "source": best[2]}
+                    if latest != record:
+                        atomic_json(cache, latest)
+        except OSError:
+            read_record()
+        if best is None:
+            if out_of_date:
+                raise RuntimeError("战况数据已过期，暂不提供实时结论")
+            raise RuntimeError("暂时无法获取战况数据")
+        observed, document, source, cached = best
+        _site_records[cache] = document, source
+        _site_records.move_to_end(cache)
+        while len(_site_records) > 4:
+            _site_records.popitem(last=False)
+    doc = copy.deepcopy(document)
+    doc["_hd2"] = {"source": source, "observed_at": doc["fetchedAt"],
+                   "stale": cached or time.time() - observed > 600,
+                   "fallback_source": source != primary, "version": doc["fetchedAt"]}
     return doc
 
 
@@ -527,12 +583,27 @@ def _stable_major_order_revision(doc, assignment):
     return "h:" + hashlib.sha256(key.encode()).hexdigest()[:12] if key.strip("|") else ""
 
 
+def current_major_order(doc):
+    """Only attach enriched data if its identity is compatible with the assignment."""
+    assignment_id = (doc.get("assignments") or {}).get("id")
+    major = doc.get("major_order") or {}
+    translated_id = major.get("id32")
+    if (assignment_id not in (None, "") and translated_id not in (None, "")
+            and str(assignment_id) != str(translated_id)):
+        return {}
+    return major
+
+
 def major_order_content(doc):
     """Resolve the current MO without borrowing old dispatches or campaign text."""
     assignment = doc.get("assignments") or {}
-    major_order = doc.get("major_order") or {}
-    started = timestamp(assignment.get("startTime", assignment.get("startedAt")))
-    frontier = started - 48 * 3600 if started is not None else None
+    major_order = current_major_order(doc)
+    # The site's startTime is normally a war-clock counter; startedAt is UTC.
+    started = timestamp(assignment.get("startedAt")) or timestamp(assignment.get("startTime"))
+    # Official dispatches can arrive a minute before the order starts. During a
+    # confirmed rollover, an earlier announcement can still refer to the old ID.
+    rollover = assignment.get("id") is not None and not major_order
+    frontier = started - (300 if rollover else 48 * 3600) if started is not None else None
     dispatches = []
     for dispatch in doc.get("dispatches") or []:
         if not isinstance(dispatch, dict):
@@ -542,6 +613,8 @@ def major_order_content(doc):
             continue
         published = timestamp(dispatch.get("published") or dispatch.get("publishedAt"))
         if frontier is not None and (published is None or published < frontier):
+            continue
+        if rollover and frontier is None:
             continue
         dispatches.append((published or 0, number(dispatch.get("id")) or 0, dispatch))
     dispatches.sort(key=lambda row: (row[0], row[1]), reverse=True)
@@ -577,14 +650,7 @@ def major_order_content(doc):
             raw_text, text_source = str(value), source
             break
 
-    assignment_id = assignment.get("id")
-    translated_id = major_order.get("id32")
-    translation_matches = (
-        assignment_id in (None, "")
-        or translated_id in (None, "")
-        or str(assignment_id) == str(translated_id)
-    )
-    if not raw_text and translation_matches and _plain_rich_text(major_order.get("translated_brief")):
+    if not raw_text and _plain_rich_text(major_order.get("translated_brief")):
         raw_text, text_source = str(major_order["translated_brief"]), "major_order.translated_brief"
     if not raw_text and assignment.get("briefing"):
         raw_text, text_source = str(assignment["briefing"]), "assignment.briefing"
@@ -600,7 +666,7 @@ def major_order_content(doc):
         if source and source not in banners:
             banners.append(source)
     return {
-        "title": _plain_rich_text(major_order.get("title")) or "重要指令",
+        "title": _plain_rich_text(major_order.get("title") or assignment.get("title")) or "重要指令",
         "text": _plain_rich_text(raw_text),
         "rich_text": rich_text_runs(raw_text),
         "source": text_source,
@@ -1024,7 +1090,7 @@ def planet_rate_state(doc, planet, campaign=None, frames=None,
             else:
                 why = "no_defenders_rate"
     else:
-        if frames is None:
+        if frames is None and maxhp and maxhp > 0:
             try:
                 frames = planet_frames(planet.get("index"))
             except (OSError, ValueError):

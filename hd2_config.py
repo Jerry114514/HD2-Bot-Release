@@ -4,7 +4,7 @@ HD2 Bot 统一配置加载器（二次部署核心）
 =========================================
 配置来源（优先级从高到低）：
   1. 环境变量 HD2_CONFIG 指定的 JSON 文件
-  2. <HD2_PROJECT_DIR>/config.json
+  2. 市场套件用 data/plugin_data/astrbot_plugin_hd2_suite/config.json，仓库部署用 <项目根>/config.json
   3. 本文件内 DEFAULTS（内置默认值）
 
 部署者只需复制 config.example.json 为 config.json 并填写自己的
@@ -19,6 +19,9 @@ snowluma / onebot，运行时归一化）即代表"OneBot 协议端通道"。
 import json
 import os
 import copy
+import shutil
+import tempfile
+from pathlib import Path
 
 PLATFORM_ALIASES = {"snowluma": "napcat", "onebot": "napcat"}
 
@@ -99,7 +102,28 @@ def config_path() -> str:
     p = os.environ.get("HD2_CONFIG")
     if p:
         return p
-    return os.path.join(project_dir(), "config.json")
+    root = Path(project_dir()).absolute()
+    legacy = root / "config.json"
+    if os.path.normcase(root.parent.name) != "plugins" or os.path.normcase(root.parent.parent.name) != "data":
+        return str(legacy)
+    persistent = root.parent.parent / "plugin_data" / "astrbot_plugin_hd2_suite" / "config.json"
+    if legacy.is_file() and not persistent.exists():
+        # A manual install may still contain an old config. Publish a complete copy
+        # without overwriting another process's migration or an administrator's file.
+        persistent.parent.mkdir(parents=True, exist_ok=True)
+        with tempfile.NamedTemporaryFile(dir=persistent.parent, delete=False) as stream:
+            staging = Path(stream.name)
+        try:
+            shutil.copyfile(legacy, staging)
+            try:
+                os.link(staging, persistent)
+            except FileExistsError:
+                pass
+            except OSError as error:
+                raise RuntimeError(f"请将现有配置 {legacy} 复制到 {persistent} 后重试") from error
+        finally:
+            staging.unlink(missing_ok=True)
+    return str(persistent)
 
 
 def _deep_merge(base: dict, override: dict) -> dict:
@@ -123,7 +147,7 @@ def load_config(force: bool = False) -> dict:
     cfg = _deep_merge(DEFAULTS, {})
     if os.path.exists(path):
         try:
-            with open(path, encoding="utf-8") as f:
+            with open(path, encoding="utf-8-sig") as f:
                 cfg = _deep_merge(cfg, json.load(f))
         except (ValueError, OSError) as e:
             raise RuntimeError(f"配置文件不可用：{path}") from e

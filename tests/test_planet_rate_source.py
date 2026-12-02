@@ -47,6 +47,27 @@ def rising_frames(step=900, count=5, start=940000, step_health=15000):
 
 
 class PlanetRateSourceTests(unittest.TestCase):
+    def test_planet_command_text_and_png_share_one_measured_result(self):
+        import tempfile
+        from astrbot_plugin_hd2_common import commands, tactical
+        from astrbot_plugin_hd2_war_report import planet_card
+        from PIL import Image
+
+        p = planet()
+        snapshot = doc(p)
+        with tempfile.TemporaryDirectory() as tmp, patch.object(planet_card, "CACHE_DIR", tmp), \
+                patch.object(data, "planet_frames", return_value=rising_frames()) as frames, \
+                patch.object(data.time, "time", return_value=T0 + 3630), \
+                patch.object(tactical, "compute_for", return_value=[]), \
+                patch.object(planet_card, "_starmap_cn_map", return_value={}), \
+                patch.object(planet_card, "_draw_planet") as draw:
+            result = commands.result("planet", p["name"], snapshot)
+            self.assertIn("-6.000%/h（实测 · 近 1 小时）", result.text)
+            with Image.open(commands.render_result(result)) as image:
+                self.assertEqual(image.format, "PNG")
+            self.assertIs(draw.call_args.args[-1], result.planet_rate)
+            frames.assert_called_once_with(p["index"])
+
     def test_measured_recent_beats_estimate_and_exposes_conflict(self):
         p = planet()  # 6000/10000 = 60%; resistance 0.9 → threshold 50%
         frames = rising_frames()  # 940k → 1M over 1h → -6.0 %/h

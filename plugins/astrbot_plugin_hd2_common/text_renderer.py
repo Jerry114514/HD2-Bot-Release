@@ -44,12 +44,15 @@ def campaigns_text(doc):
     return "\n".join(lines) if len(lines) > 1 else "🌌 当前没有进行中的战线。"
 
 
-def planet_text(doc, planet):
+def planet_text(doc, planet, rate=None):
     state = data.campaign_state(doc, planet)
+    if rate is None:
+        with data.snapshot_scope(doc):
+            rate = data.planet_rate_state(doc, planet)
     lines = ["🪐 " + planet_name(planet), f"状态：{state['status']}", f"阵营：{FACTIONS.get(state['faction'], state['faction'])}",
              f"{'防御' if state['defending'] else '解放'}进度：{value(state['progress'])}%",
              f"在线：{data.fmt_big_num(planet.get('players'))}",
-             f"净速率：{value(state['rate'], 3)}%/h（{'实测' if state['measured'] else '推演' if state['rate'] is not None else '未知'}）"]
+             f"净速率：{value(rate['net'], 3)}%/h（{rate['source_label']}）"]
     if state['deadline']:
         lines.append("防御截止：" + str(state['deadline']))
     for key, label in (("biome", "生态"), ("environmentals", "环境"), ("hazards", "环境风险"), ("activeEffects", "行动效果")):
@@ -136,9 +139,9 @@ def news_text(doc):
     )
 
 
-def snapshot_text(kind, doc, planet=None):
+def snapshot_text(kind, doc, planet=None, planet_rate=None):
     if kind == "planet":
-        body = planet_text(doc, planet)
+        body = planet_text(doc, planet, planet_rate)
     elif kind == "report":
         dist = data.player_distribution(doc)
         factions = (("humans", "超级地球"), ("terminids", "终结族"), ("automatons", "机器人"), ("illuminate", "光能族"))

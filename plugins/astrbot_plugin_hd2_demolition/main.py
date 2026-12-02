@@ -8,11 +8,11 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from astrbot.api import logger
 from astrbot.api.event import filter
-from astrbot.api.star import Star
 
 from astrbot_plugin_hd2_btk.demolition import build_view, format_view
 from astrbot_plugin_hd2_btk.runtime_bridge import run as run_bridge
 from astrbot_plugin_hd2_common import errors
+from astrbot_plugin_hd2_common.registration import plugin_bindings
 from astrbot_plugin_hd2_common.commands import parse_event
 from astrbot_plugin_hd2_common.delivery import prepare
 from astrbot_plugin_hd2_common.diagnostics import hd2_log
@@ -24,8 +24,11 @@ def render(view):
     return render_demolition_card(view)
 
 
-class Hd2DemolitionPlugin(Star):
-    @filter.event_message_type(filter.EventMessageType.ALL)
+PluginBase, register_handler = plugin_bindings(__package__)
+
+
+class Hd2DemolitionPlugin(PluginBase):
+    @register_handler(filter.event_message_type(filter.EventMessageType.ALL))
     @request_scope
     async def keyword_trigger(self, event):
         parsed = parse_event(event)

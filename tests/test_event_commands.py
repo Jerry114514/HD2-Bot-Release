@@ -72,7 +72,8 @@ class EventCommandTests(unittest.TestCase):
             self.assertIn('"received"', Path(temp, "log").read_text(encoding="utf-8"))
             with patch("astrbot_plugin_hd2_guard.main.setting", side_effect=lambda *k, default=None: ["different-group"] if k[-1] == "groups" else default):
                 asyncio.run(Hd2GuardPlugin(None).guard(event))
-                self.assertTrue(event.stopped)
+                self.assertFalse(event.stopped)
+                self.assertFalse(event._hd2_in_scope)
 
     def test_screenshot_commands_and_help_reach_their_handlers(self):
         async def collect(plugin, text):
@@ -104,14 +105,16 @@ class EventCommandTests(unittest.TestCase):
                 self.assertFalse(event.stopped)
             event = stripped_event("/roll")  # NapCat: keep enforcing its own list.
             asyncio.run(Hd2GuardPlugin(None).guard(event))
-            self.assertTrue(event.stopped)
+            self.assertFalse(event.stopped)
+            self.assertFalse(event._hd2_in_scope)
             settings["platform"] = "qq_official"
             for allowed in (False, True):
                 settings["groups"] = ["official-group-A" if allowed else "different-openid"]
                 event = stripped_event("/roll")
                 event.get_platform_name = lambda: "qq_official"
                 asyncio.run(Hd2GuardPlugin(None).guard(event))
-                self.assertEqual(event.stopped, not allowed)
+                self.assertFalse(event.stopped)
+                self.assertEqual(event._hd2_in_scope, allowed)
 
 
 if __name__ == "__main__":

@@ -12,7 +12,7 @@ import time
 
 from astrbot.api import logger
 from astrbot.api.event import AstrMessageEvent, filter
-from astrbot.api.star import Context, Star
+from astrbot.api.star import Context
 
 # 路径解析：hd2_config（项目根 config.json），可用环境变量 HD2_PROJECT_DIR 指定项目根
 import os as _os
@@ -31,6 +31,7 @@ except Exception:
 _PLUGINS_PARENT = _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))
 if _PLUGINS_PARENT and _PLUGINS_PARENT not in _sys.path:
     _sys.path.insert(0, _PLUGINS_PARENT)
+from astrbot_plugin_hd2_common.registration import plugin_bindings
 from astrbot_plugin_hd2_common.delivery import prepare  # noqa: E402
 try:
     from astrbot_plugin_hd2_common.help_card import (
@@ -89,11 +90,14 @@ def _uname(event):
 from astrbot_plugin_hd2_common.runtime import blocking, text_reply, request_scope
 from astrbot_plugin_hd2_common.commands import parse_event
 
-class Hd2LookupPlugin(Star):
+PluginBase, register_handler = plugin_bindings(__package__)
+
+
+class Hd2LookupPlugin(PluginBase):
     def __init__(self, context: Context) -> None:
         super().__init__(context)
 
-    @filter.event_message_type(filter.EventMessageType.ALL, priority=100)
+    @register_handler(filter.event_message_type(filter.EventMessageType.ALL, priority=100))
     @request_scope
     async def keyword_trigger(self, event: AstrMessageEvent):
         """帮助触发：/帮助 或 /help"""

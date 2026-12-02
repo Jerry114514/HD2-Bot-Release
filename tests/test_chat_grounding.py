@@ -32,6 +32,28 @@ def resolved(title="AR-23 解放者", text="标准伤害 90，耐久伤害 22，
 
 
 class ChatGroundingTests(unittest.TestCase):
+    def test_outage_empty_search_and_partial_comparison_have_distinct_status(self):
+        with patch.object(chat_context, "wiki_lookup", return_value={
+                "status": "unavailable", "search_complete": False, "warnings": ["timeout"]}):
+            result = chat_context.build_wiki_context("AR-23 解放者是什么")
+            self.assertEqual(json.loads(chat_context.render_tool_result(result))["status"], "unavailable")
+        empty = {"status": "not_found", "search_complete": True}
+        with patch.object(chat_context, "wiki_lookup", return_value=empty):
+            self.assertEqual(chat_context.build_wiki_context("AR-23 解放者是什么")["status"], "not_found")
+        query = "AR-23 解放者和 PLAS-1 焦土有什么区别？"
+        expected = ["AR-23 解放者", "PLAS-1 焦土"]
+        self.assertEqual(chat_context.extract_search_terms(query), expected)
+        with patch.object(chat_context, "wiki_lookup", side_effect=[resolved(expected[0]), empty]):
+            result = chat_context.build_wiki_context(query)
+            self.assertEqual(result["status"], "partial")
+            self.assertEqual(result["term_status"][expected[1]], "not_found")
+        with patch.object(chat_context, "wiki_lookup", side_effect=[resolved(title, "文" * 4000)
+                                                                  for title in expected]):
+            result = chat_context.build_wiki_context(query, max_chars=2600)
+            self.assertEqual(result["status"], "resolved")
+            self.assertEqual([(p["title"], len(p["text"])) for p in result["pages"]],
+                             [(title, 1300) for title in expected])
+
     def test_natural_questions_become_precise_wiki_terms(self):
         cases = {
             "AR-23 解放者适合打什么": ["AR-23 解放者"],

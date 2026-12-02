@@ -23,6 +23,9 @@ def _result_text(result):
     elif verdict.get("reason") == "badr":
         result_text = "不可：目标要求爆炸拆毁"
         color = RED
+    elif verdict.get("reason") == "outside-demolition-range":
+        result_text = f"该距离不可拆毁，最大距离 {verdict['maxDistance']:.2f} m"
+        color = RED
     else:
         result_text = "不可：拆毁值不足"
         if verdict.get("hp"):
@@ -105,6 +108,16 @@ def _target(c, view):
     c.paragraph("直击无距离衰减。爆炸按内圈全额、普通 1−√x、巨型 1−x²，截尾取整。", F(17), DIM)
 
 
+def _distance_curve(c, view):
+    c.header("拆毁值距离曲线", "DEMOLITION FORCE")
+    _source(c, view["source"], view.get("mode"))
+    c.section(f"距离 {view['distance']:g} m")
+    rows = [(item["mode"], str(item["df"]),
+             str(item["distanceDf"] if item["distanceDf"] is not None else item["df"]))
+            for item in view["results"]]
+    table(c, ("路径", "基础 DF", "该距离 DF"), rows, (58, 21, 21))
+
+
 def render_demolition_card(view, out_dir=None):
     out = os.path.join(out_dir or CACHE_DIR, "demolition.png")
     digest = hashlib.sha256(json.dumps(view, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
@@ -113,6 +126,8 @@ def render_demolition_card(view, out_dir=None):
         c = Canvas()
         if view.get("view_mode") == "common_comparison":
             _common(c, view)
+        elif view.get("view_mode") == "distance_curve":
+            _distance_curve(c, view)
         else:
             _target(c, view)
         picture, height = c.done()

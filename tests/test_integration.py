@@ -171,6 +171,17 @@ class IntegrationTests(unittest.TestCase):
         self.assertIn("尼维尔43——腐蚀变种", outputs[0][1])
         self.assertIn("佛里主星——毒瘴变种", toxic[0][1])
 
+    def test_variant_name_service_can_fail_while_official_effect_is_available(self):
+        status = {"campaigns": [{"planetIndex": 43}], "planetActiveEffects": [
+            {"index": 43, "galacticEffectId": 1430}]}
+        with patch.object(variant, "_scan_cache", {"data": {}, "ts": 0}), \
+                patch.object(variant, "_fetch_official", return_value=status) as official, \
+                patch.object(variant, "_fetch_json", side_effect=OSError("names offline")):
+            _, output = asyncio.run(collect(variant.Hd2VariantQueryPlugin(None), "/变种 腐蚀变种"))
+        self.assertIn("星球 #43——腐蚀变种", output[0][1])
+        self.assertIn(variant.OFFICIAL_API_URL, output[0][1])
+        official.assert_called_once()
+
     def test_new_effect_tables_are_synced_to_main_site_commit(self):
         root = ROOT / "tables"
         effect_cn = json.loads((root / "effect_id_cn.json").read_text(encoding="utf-8"))

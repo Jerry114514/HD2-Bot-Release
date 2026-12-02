@@ -255,7 +255,8 @@ class ChoicesTests(unittest.TestCase):
             self.assertNotIn(owner(e),choices.menus)
             begin();settings["groups"]=["other"]
             e=event("2");asyncio.run(guard(e))
-            self.assertTrue(e.stopped)
+            self.assertFalse(e.stopped)
+            self.assertFalse(e._hd2_in_scope)
             self.assertNotIn(owner(e),choices.menus)
             settings.clear();begin();settings["platform_id"]="other"
             e=event("2");asyncio.run(guard(e))

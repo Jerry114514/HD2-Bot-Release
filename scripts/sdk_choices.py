@@ -39,13 +39,13 @@ async def check_choices(modules, scheduler, config, Event, sandbox):
         event.platform_meta.id = adapter
         return event
 
-    async def send(text, expected=1, contains=None, **kwargs):
+    async def send(text, expected=1, contains=None, stopped=True, **kwargs):
         event = make(text, **kwargs)
         await scheduler.execute(event)
         assert len(event.sent) == expected, (text, event.sent)
         if contains:
             assert contains in "\n".join(c.text for chain in event.sent for c in chain if isinstance(c, Plain)), event.sent
-        assert event.is_stopped(), text
+        assert event.is_stopped() == stopped, text
         return event
 
     async def menu(**kwargs):
@@ -119,7 +119,7 @@ async def check_choices(modules, scheduler, config, Event, sandbox):
         initial=await menu()
         with patch.object(modules["guard"],"setting",side_effect=lambda *k,default=None:
                           {"platform":"qq_official","groups":["not-this-group"]}.get(k[-1],default)):
-            await send("2",expected=0)
+            await send("2", expected=0, stopped=False)
             assert owner(initial) not in choices.menus
         await menu()
         wl=scheduler.stages[1]
