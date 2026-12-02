@@ -1,7 +1,9 @@
 import asyncio
+import base64
 from concurrent.futures import ThreadPoolExecutor
 import io
 import json
+import os
 from pathlib import Path
 import sys
 import tempfile
@@ -9,11 +11,12 @@ import threading
 import time
 import unittest
 from unittest.mock import patch
+from urllib.parse import parse_qs, urlsplit
 
 from test_core import snapshot
 from framework import Event, install
 install()
-from astrbot_plugin_hd2_common import commands, data, diagnostics
+from astrbot_plugin_hd2_common import commands, data, diagnostics, paths
 from astrbot_plugin_hd2_common.search import match_name, osa_limit
 from astrbot_plugin_hd2_common.runtime import singleflight, wiki_blocking, blocking
 from astrbot_plugin_hd2_wiki import wiki_data as wiki, main as handler, tables, wiki_card
@@ -33,9 +36,6 @@ EMPTY={"schema":1,"version":"fixture","entries":[]}
 
 
 class SearchTests(unittest.TestCase):
-    def setUp(self):
-        wiki._resolutions.clear()
-
     def test_scorcher_short_name_skips_paint_and_uses_verified_page(self):
         with patch.object(wiki, "_page_query", return_value=pages(page("PLAS-1 焦土",4372))) as fetch, \
              patch.object(wiki, "_wiki_get", side_effect=AssertionError("unexpected full-text search")):
@@ -67,18 +67,85 @@ class SearchTests(unittest.TestCase):
         with patch.object(wiki,"catalogue",return_value=EMPTY),patch.object(wiki,"_wiki_get",return_value=pages(page("AX/AR-23 护卫犬"))):
             self.assertEqual(wiki.wiki_lookup("AR23",False)["status"],"ambiguous")
 
-    def test_missing_cached_schema_is_replaced_and_query_resolution_is_scoped(self):
+    def test_missing_cached_schema_is_replaced(self):
         url='https://fixture.invalid/old-incomplete'
         data._memory[url]=(time.monotonic(),{})
         def validate(v):
             if 'ok' not in v: raise ValueError('missing')
         with patch.object(data,'urlopen',return_value=io.BytesIO(b'{"ok":true}')) as fetch:
             self.assertEqual(data.get_json(url,validate=validate),{'ok':True});self.assertEqual(fetch.call_count,1)
-        with patch.object(wiki,'catalogue',return_value=EMPTY),patch.object(wiki,'_wiki_get',return_value=pages(page())) as fetch:
-            wiki.wiki_lookup('别名',False)
-            second=wiki.wiki_lookup('别名',False)
-            self.assertEqual(fetch.call_args.args[0]['titles'],'AR-23 解放者')
-            self.assertTrue(second['diagnostics']['resolution_cache'])
+
+    def test_each_lookup_resolves_the_current_alias(self):
+        replies = [pages(page()), pages(page("新词条", pid=2))]
+        with patch.object(wiki, "catalogue", return_value=EMPTY), patch.object(wiki, "_wiki_get", side_effect=replies) as fetch:
+            first = wiki.wiki_lookup("别名", False)
+            second = wiki.wiki_lookup("别名", False)
+        self.assertEqual([call.args[0]["titles"] for call in fetch.call_args_list], ["别名", "别名"])
+        self.assertEqual((first["pageid"], second["pageid"]), (1, 2))
+
+    def test_command_rereads_html_and_thumbnail_and_never_writes_a_wiki_cache(self):
+        actions = []
+        revision = 42
+        def respond(req, **options):
+            nonlocal revision
+            action = parse_qs(urlsplit(req.full_url).query)["action"][0]
+            actions.append(action)
+            if action == "query":
+                revision += 1
+                result = pages(page("测试", extract=f"当前摘要 {revision}", revisions=[{"revid": revision}]))
+            else:
+                html = f'<div class="druid-main-image"><img src="//helldivers.wiki.gg/lead.png"></div><p>新段落 {revision}</p>'
+                result = {"parse": {"revid": revision if revision != 45 else 44, "text": html}}
+            return io.BytesIO(json.dumps(result).encode())
+
+        async def run():
+            plugin = handler.Hd2WikiPlugin(None)
+            replies = []
+            for query in ("/wiki 测试", "/wiki 测试", "/wiki 测试", "/wiki 测试 t"):
+                result, = [item async for item in plugin.keyword_trigger(Event(query))]
+                replies.append(result)
+            return replies
+
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp) / "plugins"
+            legacy = root / "astrbot_plugin_hd2_wiki" / "cache" / "old.png"
+            legacy.parent.mkdir(parents=True)
+            legacy.write_bytes(b"existing export")
+            thumb = io.BytesIO()
+            wiki_card.Image.new("RGB", (8, 8), "gold").save(thumb, format="PNG")
+            with patch.dict(os.environ, HD2_PLUGIN_DATA_DIR=str(root)), patch.dict(paths._RESOLVED, clear=True), \
+                 patch.object(diagnostics, "LOG_FILE", str(Path(temp) / "log")), patch.object(wiki, "catalogue", return_value=EMPTY), \
+                 patch.object(handler, "render", wraps=handler.render) as rendered, \
+                 patch.object(data, "urlopen", side_effect=respond), patch.object(wiki.urllib.request, "urlopen", \
+                     side_effect=[io.BytesIO(thumb.getvalue()), OSError("offline thumbnail")]) as images:
+                first, second, failed, plain = asyncio.run(run())
+            pngs = []
+            for kind, components in (first, second):
+                self.assertEqual(kind, "chain")
+                raw = base64.b64decode(components[0].file.removeprefix("base64://"), validate=True)
+                with wiki_card.Image.open(io.BytesIO(raw)) as im:
+                    self.assertEqual(im.format, "PNG")
+                    im.verify()
+                pngs.append(raw)
+            self.assertNotEqual(*pngs)
+            self.assertEqual([call.args[1]["blocks"] for call in rendered.call_args_list],
+                             [[("text", "新段落 43")], [("text", "新段落 44")]])
+            self.assertIn("当前摘要 45", failed[1])
+            self.assertIn("https://helldivers.wiki.gg", failed[1])
+            self.assertIn("当前摘要 46", plain[1])
+            self.assertEqual(actions, ["query", "parse"] * 3 + ["query"])
+            self.assertEqual(images.call_count, 2)
+            self.assertEqual([f for f in root.rglob("*") if f.is_file()], [legacy])
+            self.assertEqual(legacy.read_bytes(), b"existing export")
+
+    def test_uncached_requests_skip_existing_entries_and_store_no_result(self):
+        stale, fresh = "https://fixture.invalid/old-wiki", "https://fixture.invalid/new-wiki"
+        entry = (time.monotonic(), {"revision": 0})
+        responses = [io.BytesIO(b'{"revision":1}'), io.BytesIO(b'{"revision":2}')]
+        with patch.dict(data._memory, {stale: entry}, clear=True), patch.object(data, "urlopen", side_effect=responses):
+            self.assertEqual(data.get_json(stale, ttl=0), {"revision": 1})
+            self.assertEqual(data.get_json(fresh, ttl=0), {"revision": 2})
+            self.assertEqual(dict(data._memory), {stale: entry})
 
     def test_osa_language_limits_and_transposition(self):
         self.assertEqual(osa_limit("机炮"),0)
@@ -242,8 +309,8 @@ class SearchTests(unittest.TestCase):
         self.assertGreater(tables.extract('<table><tr><td colspan="999999">X</td></tr></table>')[1],0)
         self.assertGreater(tables.extract('<table><tr><td>外<table><tr><td>内</td></tr></table></td></tr></table>')[1],0)
 
-    def test_wiki_card_cache_uses_one_long_image_for_all_tables(self):
-        value={"status":"resolved","title":"测试","url":"https://example.test","rev":"1","text":"摘要","tables":[],"thumb":None,"table_status":"unavailable"}
+    def test_explicit_wiki_export_uses_one_long_image_for_all_tables(self):
+        value={"status":"resolved","title":"测试","url":"https://example.test","rev":"1","text":"摘要","tables":[],"thumb":None,"table_status":"none"}
         with tempfile.TemporaryDirectory() as temp:
             first=wiki_card.render_wiki_card("甲",temp,value)
             second=wiki_card.render_wiki_card("乙",temp,value)

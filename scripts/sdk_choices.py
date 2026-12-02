@@ -1,5 +1,6 @@
 """Multi-message Wiki interactions through the real SDK pipeline, offline."""
 import asyncio
+import base64
 import gc
 from copy import deepcopy
 from types import SimpleNamespace
@@ -53,10 +54,11 @@ async def check_choices(modules, scheduler, config, Event, sandbox):
         assert choices.menus[owner(event)].state == "ready"
         return event
 
+    png = (sandbox / "fixture.png").read_bytes()
     choices.clear()
     with patch.object(choices, "clock", side_effect=lambda: clock[0]), \
          patch.object(wiki,"wiki_lookup",side_effect=lookup) as queried, \
-         patch.object(wiki,"render",return_value=str(sandbox / "fixture.png")) as render:
+         patch.object(wiki,"render",return_value=png) as render:
         for platform in ("qq_official", "qq_official_webhook", "aiocqhttp"):
             for private in (False, True):
                 await menu(platform=platform,private=private)
@@ -261,10 +263,15 @@ async def check_choices(modules, scheduler, config, Event, sandbox):
                             assert payload["group_openid"]==chosen.message_obj.group_id
                         if image:
                             assert payload["media"]["file_info"]=="media-info"
+                            upload = next(body for _, body in requests if "file_data" in body)
+                            assert base64.b64decode(upload["file_data"], validate=True) == png
                     else:
                         send_api=bot.send_private_msg if private else bot.send_group_msg
                         assert send_api.await_count==2
                         payload=send_api.call_args.kwargs
                         assert payload["user_id" if private else "group_id"]==(20001 if private else 10001)
                         assert payload["message"][0]["type"]==("image" if image else "text")
+                        if image:
+                            content = payload["message"][0]["data"]["file"].removeprefix("base64://")
+                            assert base64.b64decode(content, validate=True) == png
     return count

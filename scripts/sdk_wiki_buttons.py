@@ -1,4 +1,5 @@
 """Real QQ keyboard encode → callback decode → Wiki handler → QQ API payload, with HTTP replaced."""
+import base64
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 
@@ -26,8 +27,9 @@ async def check_wiki_buttons(modules, scheduler, Event, sandbox):
         return entry
 
     cases = 0
+    png = (sandbox / "fixture.png").read_bytes()
     with patch.object(wiki, "wiki_lookup", side_effect=lookup), \
-         patch.object(wiki, "render", return_value=str(sandbox / "fixture.png")):
+         patch.object(wiki, "render", return_value=png):
         for platform, scene, fail in (("qq_official", "group", False), ("qq_official_webhook", "c2c", False),
                                       ("qq_official", "group", True)):
             choices.clear()
@@ -43,7 +45,8 @@ async def check_wiki_buttons(modules, scheduler, Event, sandbox):
             async def http(route, json):
                 calls.append((route.path, dict(json)))
                 if route.path.endswith("/files"):
-                    assert json["file_type"] == 1 and not json["srv_send_msg"] and json["file_data"]
+                    assert json["file_type"] == 1 and not json["srv_send_msg"]
+                    assert base64.b64decode(json["file_data"], validate=True) == png
                     return {"file_info": "fixture-file", "file_uuid": "fixture-uuid", "ttl": 30}
                 if fail and json.get("msg_type") == 7:
                     raise RuntimeError("fixture media rejection")

@@ -38,9 +38,7 @@ def _doc_meta(document) -> dict:
     return (document or {}).get("_hd2") or {}
 
 
-def save_pages(img, height, out_path, document=None, page_info=None, caption=None,
-               max_area=None, png_level=6, column_height=2100, static=False):
-    """超长画布合并为单张宽图：按安静行均衡切段，从左向右排列成连续分区。"""
+def _quiet_columns(img, height, column_height):
     width = img.width
     n_pages = max(1, math.ceil(height / max(1, column_height)))
     ideal = math.ceil(height / n_pages)
@@ -63,21 +61,28 @@ def save_pages(img, height, out_path, document=None, page_info=None, caption=Non
             merged[-1] = (ps, e)
         else:
             merged.append((s, e))
-    spans = merged
+    return [(start, end, None) for start, end in merged]
+
+
+def compose_pages(img, height, document=None, page_info=None, caption=None,
+                  max_area=None, column_height=2100, static=False, columns=None):
+    """合并连续分栏。可按内容指定每栏的起止行和需要在栏首重复的表头范围。"""
+    width = img.width
+    spans = columns or _quiet_columns(img, height, column_height)
     doc = document or {}
     quality = " · 缓存/数据陈旧" if _doc_meta(doc).get("stale") else ""
     ts = str(doc.get("fetchedAt") or "")[:16].replace("T", " ")
     n = len(spans)
 
     GUTTER, LABEL_H, FOOT_H = 24, (56 if n > 1 else 0), 44
-    col_h = max(e - s for s, e in spans)
+    col_h = max(e - s + (head[1] - head[0] if head else 0) for s, e, head in spans)
     total_w = n * width + (n - 1) * GUTTER
     total_h = LABEL_H + col_h + FOOT_H
     if total_w * total_h > (max_area or 34_000_000):
         raise ValueError("内容过长，请使用文字查询或原文链接")
     canvas = Image.new("RGB", (total_w, total_h), BG)
     dr = ImageDraw.Draw(canvas)
-    for i, (s, e) in enumerate(spans):
+    for i, (s, e, head) in enumerate(spans):
         x = i * (width + GUTTER)
         if n > 1:
             if i:
@@ -86,7 +91,11 @@ def save_pages(img, height, out_path, document=None, page_info=None, caption=Non
             prefix = f"{page_info[2]} " if (page_info and len(page_info) >= 3) else ""
             dr.text((x + PAD, 14), f"{prefix}分区 {i + 1}/{n}", font=F(18, True), fill=GOLD)
             dr.line([(x, LABEL_H - 10), (x + width, LABEL_H - 10)], fill=LINE2)
-        canvas.paste(img.crop((0, s, width, e)), (x, LABEL_H))
+        top = LABEL_H
+        if head:
+            canvas.paste(img.crop((0, head[0], width, head[1])), (x, top))
+            top += head[1] - head[0]
+        canvas.paste(img.crop((0, s, width, e)), (x, top))
     from astrbot_plugin_hd2_common.ui.typography import measure
     details = [caption] if caption else []
     if not static and (ts or quality):
@@ -110,6 +119,13 @@ def save_pages(img, height, out_path, document=None, page_info=None, caption=Non
     dr.line([(0, foot_y), (total_w, foot_y)], fill=LINE)
     footer.draw(dr, PAD, foot_y + 10, DIM)
     dr.text((total_w - PAD, foot_y + 12), brand, font=brand_font, fill=MUTE, anchor="ra")
+    return canvas
+
+
+def save_pages(img, height, out_path, document=None, page_info=None, caption=None,
+               max_area=None, png_level=6, column_height=2100, static=False, columns=None):
+    """Write a composed card atomically for callers that request a file."""
+    canvas = compose_pages(img, height, document, page_info, caption, max_area, column_height, static, columns)
     path = os.path.splitext(out_path)[0] + ".png"
     os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
     fd, tmp = tempfile.mkstemp(prefix=".card_", dir=os.path.dirname(path) or ".")

@@ -1,5 +1,6 @@
 """Actual numbered selection -> extraction -> Pillow -> SDK reply, without network."""
-from pathlib import Path
+import base64
+from io import BytesIO
 from unittest.mock import patch
 
 
@@ -47,25 +48,22 @@ async def audit_wiki_tables(modules, scheduler, Event, sandbox):
                     labels.append(str(label))
                     return original_text(draw, xy, label, *args, **kwargs)
 
-                target = sandbox / f"wiki-tables-{platform}-{private}"
-                with patch.object(wiki_card, "CACHE_DIR", str(target)), \
-                     patch.object(wiki_card.ImageDraw.ImageDraw, "text", record), \
-                     patch.object(wiki_card, "_render_long_cached", wraps=wiki_card._render_long_cached) as renderer:
+                with patch.object(wiki_card.ImageDraw.ImageDraw, "text", record):
                     selected = Event("1", platform, True, private)
                     selected.message_obj.message_id = f"selected-{count}"
                     await scheduler.execute(selected)
                 count += 1
                 assert selected_ids[-1] == 123
                 assert queried.call_args.args == ("测试怪物", 123)
-                assert len(selected.sent) == 1 and any(isinstance(c, Image) for c in selected.sent[0])
+                assert len(selected.sent) == len(selected.sent[0]) == 1 and isinstance(selected.sent[0][0], Image)
                 assert selected._has_send_oper and selected.is_stopped() and not choices.menus
-                # A valid cached image also counts on a repeat run of this script.
-                assert renderer.call_count == 1
-                path = Path(renderer.call_args.args[0])
-                assert path.is_file()
-                with wiki_card.Image.open(path) as rendered:
+                image = selected.sent[0][0]
+                assert image.file.startswith("base64://")
+                png = base64.b64decode(image.file.removeprefix("base64://"), validate=True)
+                with wiki_card.Image.open(BytesIO(png)) as rendered:
+                    assert rendered.format == "PNG"
                     rendered.verify()
-                if labels:
-                    assert "武器配置 · 抓挠" in labels and "55" in labels and "0" in labels
-                    assert "空分类" not in labels and "空字段" not in labels
+                assert labels.count("武器配置") == labels.count("抓挠") == 1
+                assert "55" in labels and "0" in labels
+                assert "空分类" not in labels and "空字段" not in labels
     return count

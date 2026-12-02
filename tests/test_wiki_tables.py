@@ -1,5 +1,6 @@
 """Table display regressions, including the enemy-attack template's empty fields."""
 import copy
+from io import BytesIO
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -7,6 +8,7 @@ from unittest.mock import patch
 from framework import install
 install()
 from astrbot_plugin_hd2_wiki import tables, wiki_card
+from astrbot_plugin_hd2_wiki.layout import plan_columns, table_breaks
 from astrbot_plugin_hd2_wiki.table_display import compact, display_cells
 
 
@@ -30,6 +32,79 @@ def attack(title, damage):
 
 
 class WikiTableTests(unittest.TestCase):
+    def test_balanced_columns_leave_whole_tables_together_and_in_order(self):
+        breaks = {100: None}
+        for top, bottom in ((100, 400), (400, 750), (750, 1000)):
+            table_breaks(breaks, [(top, bottom, (top, top + 15), [top + 15, top + 100, bottom])], 700)
+        self.assertEqual(plan_columns(1100, breaks, 700), [(0, 400, None), (400, 1100, None)])
+        self.assertEqual(plan_columns(1100, breaks, 1200), [(0, 1100, None)])
+
+    def test_long_table_repeats_the_actual_header_pixels_in_one_png(self):
+        rows = [['属性', '值']] + [[f'行{n}', str(n)] for n in range(19)]
+        table = {'section': '属性表', 'rows': rows, 'headers': [[True, True]] + [[True, False]] * 19}
+        value = {'status': 'resolved', 'title': '测试', 'text': '正文', 'url': 'https://example.test',
+                 'tables': [table], 'blocks': [('table', 0)]}
+        compose = wiki_card.compose_pages
+        observed = []
+
+        def verify(img, height, **opts):
+            columns = opts['columns']
+            self.assertEqual((columns[0][0], columns[-1][1]), (0, height))
+            self.assertEqual([s for s, _, _ in columns[1:]], [e for _, e, _ in columns[:-1]])
+            canvas = compose(img, height, **opts)
+            for i, (start, end, header) in enumerate(columns):
+                if header is None:
+                    continue
+                ht, hb = header
+                x = i * (img.width + 24)
+                observed.append(start)
+                self.assertEqual(canvas.crop((x, 56, x + img.width, 56 + hb - ht)).tobytes(),
+                                 img.crop((0, ht, img.width, hb)).tobytes())
+                self.assertEqual(canvas.crop((x, 56 + hb - ht, x + img.width, 56 + hb - ht + end - start)).tobytes(),
+                                 img.crop((0, start, img.width, end)).tobytes())
+            return canvas
+
+        with patch.object(wiki_card, 'WIKI_COLUMN_HEIGHT', 340), patch.object(wiki_card, 'compose_pages', side_effect=verify):
+            raw = wiki_card.render_wiki_card('测试', data=value)
+        self.assertGreaterEqual(len(observed), 2)
+        with wiki_card.Image.open(BytesIO(raw)) as image:
+            self.assertEqual(image.format, 'PNG')
+            self.assertGreater(image.width, wiki_card.W)
+            image.verify()
+
+    def test_article_render_keeps_source_order_and_omits_empty_fields_and_captions(self):
+        html = '''<nav>站点导航</nav><div class="mw-parser-output"><div class="toc">目录</div>
+          <p>表格之前</p><div class="druid-infobox"><div class="druid-main-image"><img data-src="/lead.png"></div>
+          <div class="druid-section-container"><div class="druid-section">空属性分类</div>
+          <div class="druid-row"><div class="druid-label">空属性</div><div class="druid-data">&nbsp;&#8203;</div></div></div>
+          <div class="druid-section-container"><div class="druid-section">基础信息</div>
+          <div class="druid-row"><div class="druid-label">击退力</div><div class="druid-data">0</div></div></div></div>
+          <h2>武器配置<span class="mw-editsection">编辑</span></h2>''' + attack('抓挠', '55') + '''
+          <div class="biome-box"><div class="MPheading">没有数据的招式</div>
+          <table class="enemy-attack-stats"><tr><th>属性</th><th>数值</th></tr><tr><th>空字段</th><td></td></tr></table></div>
+          <ol start="3"><li>表格之后<ul><li>子项目</li></ul></li></ol></div><p>站点页脚</p>'''
+        article = tables.read_article(html, 30000)
+        self.assertEqual(article['thumb'], '/lead.png')
+        self.assertEqual(article['blocks'], [
+            ('text', '表格之前'), ('heading', '基础信息'), ('field', '击退力：0'), ('heading', '武器配置'),
+            ('table', 0), ('table', 1), ('item', '3. 表格之后'), ('item', '• 子项目')])
+        labels = []
+        original = wiki_card.ImageDraw.ImageDraw.text
+
+        def record(draw, xy, label, *args, **kwargs):
+            labels.append(str(label))
+            return original(draw, xy, label, *args, **kwargs)
+
+        value = {**article, 'status': 'resolved', 'title': '测试', 'rev': '1', 'url': 'https://example.test',
+                 'thumb': None, 'text': '原始摘要里含有空字段'}
+        with patch.object(wiki_card.ImageDraw.ImageDraw, 'text', record):
+            png = wiki_card.render_wiki_card('测试', data=value)
+        self.assertTrue(png.startswith(b'\x89PNG'))
+        expected = ['表格之前', '基础信息', '击退力：0', '武器配置', '抓挠', '55', '0', '3. 表格之后', '• 子项目']
+        self.assertEqual([v for v in labels if v in expected], expected)
+        for label in ('射弹伤害', '施加状态', '没有数据的招式', '空字段', '空属性', '空属性分类', value['text']):
+            self.assertNotIn(label, labels)
+
     def test_enemy_sections_values_names_and_source_are_preserved(self):
         source, bad = tables.extract('<h2>武器配置<span class="mw-editsection">编辑</span></h2>'
                                     + attack('抓挠', '55') + attack('野蛮冲撞', '70'))
@@ -89,7 +164,7 @@ class WikiTableTests(unittest.TestCase):
             ['武器', '武器'], ['图标', '中甲'], ['示意图', '图片（见原文）']])
 
     def test_unknown_layouts_are_not_guessed_and_hidden_real_data_survives(self):
-        source, _ = tables.extract('''<table><tr style="display:none"><td>0</td><td></td></tr>
+        source, _ = tables.extract('''<table><tr hidden style="display:none"><td>0</td><td></td></tr>
           <tr><td>未知布局中的文字</td><td></td></tr></table>''')
         self.assertEqual(compact(source[0])['rows'], [['0'], ['未知布局中的文字']])
         for overrides in ({'unsupported': True}, {'headers': []}):
@@ -103,7 +178,7 @@ class WikiTableTests(unittest.TestCase):
         self.assertEqual(compact(source[0])['rows'], source[0]['rows'])
         self.assertEqual(compact(source[1]), source[1])
 
-    def test_render_is_compact_but_keeps_distinct_attacks_and_cache_inputs(self):
+    def test_explicit_export_keeps_distinct_attacks_and_their_values(self):
         source, _ = tables.extract('<h2>武器配置</h2>' + attack('抓挠', '55') + attack('野蛮冲撞', '70'))
         value = {'status': 'resolved', 'title': '测试怪物', 'url': 'https://example.test',
                  'rev': '15555', 'text': '测试摘要', 'table_status': 'available', 'tables': source}

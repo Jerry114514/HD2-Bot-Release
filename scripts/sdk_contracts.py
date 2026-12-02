@@ -64,7 +64,8 @@ async def audit(modules, scheduler, config, Event, sandbox, check, llm_attempts)
         await case("BTK image failure sends one text reply without recalculation", btk_fallback)
         for module, method, command in ((modules["wiki"], "render", "/wiki AR23"), (modules["lookup"], "_render_help_card", "/帮助")):
             async def image(module=module, method=method, command=command):
-                with patch.object(module, method, return_value=str(sandbox / "fixture.png")):
+                fixture = sandbox / "fixture.png"
+                with patch.object(module, method, return_value=fixture.read_bytes() if module is modules["wiki"] else str(fixture)):
                     await check(command, image_pages=1)
             await case("image " + command, image)
         async def planet_pages():

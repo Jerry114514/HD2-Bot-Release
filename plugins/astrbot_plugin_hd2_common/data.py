@@ -64,10 +64,10 @@ def resource_url(url):
 
 
 def get_json(url, ttl=120, timeout=15, force=False, validate=None, stats=None):
-    """A bounded in-memory cache; callers explicitly decide whether stale data is usable."""
+    """Share concurrent requests. A nonpositive TTL never reads or retains a response."""
     url = resource_url(url)
     with _lock:
-        hit = _memory.get(url)
+        hit = _memory.get(url) if ttl > 0 else None
         if not force and hit and time.monotonic() - hit[0] < ttl:
             try:
                 if validate: validate(hit[1])
@@ -97,7 +97,7 @@ def get_json(url, ttl=120, timeout=15, force=False, validate=None, stats=None):
             value = json.load(response)
         if validate:
             validate(value)
-        if not isinstance(value, dict) or not value.get("error"):
+        if ttl > 0 and (not isinstance(value, dict) or not value.get("error")):
             with _lock:
                 _memory[url] = (time.monotonic(), copy.deepcopy(value))
                 _memory.move_to_end(url)

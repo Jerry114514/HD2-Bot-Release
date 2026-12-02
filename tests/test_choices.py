@@ -263,10 +263,9 @@ class ChoicesTests(unittest.TestCase):
             self.assertIsNone(e._hd2_choice)
             self.assertFalse(e._hd2_choices_allowed)
 
-    def test_selected_identity_does_not_search_or_pollute_resolution_cache(self):
+    def test_selected_identity_queries_only_the_selected_page(self):
         def page(pid=102,title="词条2",**kw):
             return {"query":{"pages":{str(pid):{"pageid":pid,"title":title,"extract":"正文",**kw}}}}
-        wiki._resolutions.clear()
         with patch.object(wiki,"_wiki_get",return_value=page()) as fetch, \
              patch.object(wiki,"catalogue",side_effect=AssertionError("selection must not consult names")):
             result=wiki.wiki_lookup("词条2",False,selected=value()["candidates"][1])
@@ -274,7 +273,6 @@ class ChoicesTests(unittest.TestCase):
             self.assertEqual(fetch.call_count,1)
             self.assertEqual(fetch.call_args.args[0]["pageids"],102)
             self.assertNotIn("titles",fetch.call_args.args[0])
-            self.assertFalse(wiki._resolutions)
         for returned in (page(pid=999),page(pid=102,title="新标题")):
             with patch.object(wiki,"_wiki_get",return_value=returned):
                 result=wiki.wiki_lookup("词条2",False,selected=value()["candidates"][1])
