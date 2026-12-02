@@ -114,3 +114,4 @@ class Event:
         self.sent.append(chain)
     def plain_result(self,text):return Result(("text",text))
     def image_result(self,path):return ("image",path)
+    def chain_result(self,chain):return ("chain",list(chain))

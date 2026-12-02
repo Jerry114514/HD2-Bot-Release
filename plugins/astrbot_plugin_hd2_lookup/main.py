@@ -32,7 +32,11 @@ _PLUGINS_PARENT = _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))
 if _PLUGINS_PARENT and _PLUGINS_PARENT not in _sys.path:
     _sys.path.insert(0, _PLUGINS_PARENT)
 from astrbot_plugin_hd2_common.registration import plugin_bindings
-from astrbot_plugin_hd2_common.delivery import prepare  # noqa: E402
+from astrbot_plugin_hd2_common.delivery import image_paths  # noqa: E402
+try:  # 组合消息（图片 + 文本 + @）：组件缺失时退回纯图片/纯文本
+    from astrbot.api.message_components import At, Image, Plain
+except Exception:
+    At = Image = Plain = None
 try:
     from astrbot_plugin_hd2_common.help_card import (
         render_help_card as _render_help_card,
@@ -40,6 +44,29 @@ try:
     )
 except Exception:
     _render_help_card = _build_help_text = None
+
+# /帮助 图片后附带的联络信息（一行一条，避免多个链接挤在同一行）
+HELP_LINKS = "\n".join((
+    "中文 Wiki：https://helldivers.wiki.gg/zh/",
+    "开发者 / 贡献者：",
+    "· RetunE. — QQ 374200774 ｜ B站 https://space.bilibili.com/57439297",
+    "· PatrioticAlphaCommander — https://github.com/PatrioticAlphaCommander",
+    "AstrBot 插件市场：https://cloud.astrbot.app/plugin/Jerry114514/astrbot_plugin_hd2_suite",
+    "GitHub 仓库：https://github.com/Jerry114514/HD2-Bot-Release",
+    "本 Bot 已完全开源，欢迎通过 QQ 或 Issue 提供反馈！",
+))
+
+
+def _help_chain(event, paths):
+    """图片 + 文本 + @发送人 的单条消息链；组件缺失时返回 None（由调用方回退）。"""
+    if not paths or not (At and Image and Plain):
+        return None
+    parts = [Image(file=path) for path in paths]
+    uid, gid = _uid(event), _gid(event)
+    if gid and uid:
+        parts.append(At(qq=uid))
+    parts.append(Plain(text="\n" + HELP_LINKS))
+    return parts
 
 
 def _tables_dir() -> str:
@@ -129,10 +156,22 @@ class Hd2LookupPlugin(PluginBase):
             return guide or "📖 暂无使用说明内容。"
 
         try:
-            items, mode = await prepare(event, plugin="lookup", view=None, text=help_text, plain=plain,
-                                        render_fn=(lambda _: _render_help_card()) if _render_help_card else None)
-            for item in items:
-                yield item
+            paths = []
+            if not plain and _render_help_card:
+                try:
+                    image = await blocking(lambda _view: _render_help_card(), None)
+                    paths = image_paths(image)
+                except Exception as error:  # 图片失败绝不能吞掉内容
+                    logger.warning(f"[HD2] lookup 帮助图片不可用，回退文字：{type(error).__name__}")
+                    _log("fallback", plugin="lookup", detail=type(error).__name__,
+                         group=_gid(event), user=_uid(event))
+            chain = _help_chain(event, paths)
+            if chain:
+                yield event.chain_result(chain)
+                mode = "image"
+            else:
+                yield text_reply(event, help_text() + "\n\n" + HELP_LINKS)
+                mode = "text"
             _log("done", plugin="lookup", text=text, group=_gid(event), user=_uid(event),
                  cost=time.time() - _t0, detail="help-" + mode)
         except Exception as e:

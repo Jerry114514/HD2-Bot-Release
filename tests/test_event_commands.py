@@ -93,7 +93,47 @@ class EventCommandTests(unittest.TestCase):
                 self.assertEqual(asyncio.run(collect(Hd2WarReportPlugin(None), command)), [("text", "result " + kind)])
             self.assertEqual(asyncio.run(collect(roll.Hd2RollPlugin(None), "/roll")), [("text", "seven slots")])
             draw.assert_called_once_with("assessment")
-            self.assertEqual(asyncio.run(collect(lookup.Hd2LookupPlugin(None), "/help")), [("text", "help")])
+            self.assertEqual(asyncio.run(collect(lookup.Hd2LookupPlugin(None), "/help")),
+                             [("text", "help\n\n" + lookup.HELP_LINKS)])
+
+    def test_help_sends_image_text_and_mention_in_one_chain(self):
+        async def run(group, user):
+            event = Event("/help")
+            event.message_obj.message_str = "/help"
+            event.message_obj.group_id = group
+            event.user = user
+            outputs = [item async for item in lookup.Hd2LookupPlugin(None).keyword_trigger(event)]
+            return outputs, event
+        with tempfile.TemporaryDirectory() as temp, patch.object(diagnostics, "LOG_FILE", str(Path(temp) / "log")), \
+             patch.object(lookup, "_render_help_card", return_value="card.png"), \
+             patch.object(lookup, "_build_help_text", return_value="help"):
+            outputs, event = asyncio.run(run("group-1", "user-42"))
+            self.assertTrue(event.stopped)
+            self.assertEqual(len(outputs), 1)
+            kind, parts = outputs[0]
+            self.assertEqual(kind, "chain")
+            self.assertEqual([type(p).__name__ for p in parts], ["Image", "At", "Plain"])
+            self.assertEqual(parts[0].file, "card.png")
+            self.assertEqual(parts[1].qq, "user-42")
+            self.assertEqual(parts[2].text, "\n" + lookup.HELP_LINKS)
+            outputs, _ = asyncio.run(run("", "user-42"))  # 私聊不加 @
+            self.assertEqual([type(p).__name__ for p in outputs[0][1]], ["Image", "Plain"])
+
+    def test_help_plain_mode_appends_links(self):
+        async def collect():
+            event = Event("/help 文字")
+            event.message_obj.message_str = "/help 文字"
+            return [item async for item in lookup.Hd2LookupPlugin(None).keyword_trigger(event)]
+        with tempfile.TemporaryDirectory() as temp, patch.object(diagnostics, "LOG_FILE", str(Path(temp) / "log")), \
+             patch.object(lookup, "_render_help_card", return_value="card.png"), \
+             patch.object(lookup, "_build_help_text", return_value="help"):
+            outputs = asyncio.run(collect())
+            self.assertEqual(len(outputs), 1)
+            kind, text = outputs[0]
+            self.assertEqual(kind, "text")
+            self.assertTrue(text.startswith("help\n\n"))
+            self.assertIn("helldivers.wiki.gg", text)
+            self.assertIn("HD2-Bot-Release", text)
 
     def test_group_allowlist_keeps_platform_identity_namespaces_separate(self):
         settings = {"groups": [12345], "platform": "napcat"}
