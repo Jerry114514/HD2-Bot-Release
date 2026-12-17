@@ -661,43 +661,71 @@ def split_rich_text(value):
     return title, body, rich_text_runs("\n".join(kept).strip())
 
 
-NEWS_SOURCE_FIELDS = (
+_CJK_RE = re.compile(r"[\u3400-\u9fff]")
+
+# The same intent as the public site's HD2Rich.pickLocalized: machine-translated
+# rich text wins only when it is really Chinese, then official Chinese, then old
+# plain translations.  English-bearing fields belong to the fallback tier.
+NEWS_LOCALIZED_FIELDS = (
+    "translated_rich",
+    "official_message",
+    "translated",
+    "message_zh",
+    "raw_message",
+    "message",
+)
+NEWS_FALLBACK_FIELDS = (
     "official_message",
     "raw_message",
     "message",
-    # Translation-chain fields are plain text and only fill gaps left by all
-    # source-bearing fields.  Keep them in the order used by the image cards.
+    "original",
     "translated",
     "message_zh",
-    "original",
 )
 
 
-def dispatch_content(item):
-    """Resolve one news/dispatch object without preferring plain translations.
+def _dispatch_candidate(source, value):
+    if value is None:
+        return None
+    runs = rich_text_runs(value)
+    text = "".join(part for part, _tone in runs).strip()
+    if not text:
+        return None
+    return {
+        "source": source,
+        "title": text.splitlines()[0].strip(),
+        "text": text,
+        "rich_text": runs,
+    }
 
-    The first non-empty source-bearing field wins.  Its controlled markup becomes
-    styled runs here, so every downstream image renderer sees the same selection;
-    ``text`` is the safe plain-text projection for text replies and model input.
+
+def pick_localized_content(candidates, fallback=()):
+    """Pick the first truly Chinese candidate, then the supplied source fallback.
+
+    ``candidates`` and ``fallback`` are ordered ``(source_name, value)`` pairs.
+    Candidate text is projected through the rich-text safety parser before the
+    public site's CJK test, so an English official body cannot win merely because
+    it carries emphasis tags.
     """
+    for source, value in candidates:
+        content = _dispatch_candidate(source, value)
+        if content and _CJK_RE.search(content["text"]):
+            return content
+    for source, value in fallback:
+        content = _dispatch_candidate(source, value)
+        if content:
+            return content
+    return {"source": "", "title": "", "text": "", "rich_text": []}
+
+
+def dispatch_content(item):
+    """Resolve one news/dispatch object by localization rather than tag presence."""
     if not isinstance(item, dict):
         return {"source": "", "title": "", "text": "", "rich_text": []}
-    for source in NEWS_SOURCE_FIELDS:
-        value = item.get(source)
-        if value is None:
-            continue
-        runs = rich_text_runs(value)
-        text = "".join(part for part, _tone in runs).strip()
-        if not text:
-            continue
-        title = text.splitlines()[0].strip() if text else ""
-        return {
-            "source": source,
-            "title": title,
-            "text": text,
-            "rich_text": runs,
-        }
-    return {"source": "", "title": "", "text": "", "rich_text": []}
+    return pick_localized_content(
+        [(source, item.get(source)) for source in NEWS_LOCALIZED_FIELDS],
+        [(source, item.get(source)) for source in NEWS_FALLBACK_FIELDS],
+    )
 
 
 def _split_text(value):
@@ -780,32 +808,42 @@ def major_order_content(doc):
             ),
             {},
         )
-    candidates = [
-        # Tagged dispatch sources first, by field kind (official > raw > original):
-        # only these carry <i=N>; a lower-priority field on one object must not
-        # outrank a higher-priority field on another.
+    localized = [
+        ("translated_rich", news_item.get("translated_rich")),
+        ("major_order.translated_rich", major_order.get("translated_rich")),
+        ("official_message", news_item.get("official_message")),
+        ("major_order.official_message", major_order.get("official_message")),
+        ("translated", news_item.get("translated")),
+        ("message_zh", news_item.get("message_zh")),
+        ("major_order.translated", major_order.get("translated")),
+        ("raw_message", news_item.get("raw_message")),
+        ("major_order.raw_message", major_order.get("raw_message")),
+        ("message", news_item.get("message")),
+        ("major_order.translated_brief", major_order.get("translated_brief")),
+        ("assignment.briefing", assignment.get("briefing")),
+        ("dispatch.message", (dispatch or {}).get("message")),
+    ]
+    fallback = [
+        # Unlocalized older snapshots still preserve tagged English if no Chinese
+        # candidate exists, then plain original/briefing text.
         ("official_message", news_item.get("official_message")),
         ("major_order.official_message", major_order.get("official_message")),
         ("raw_message", news_item.get("raw_message")),
         ("major_order.raw_message", major_order.get("raw_message")),
         ("message", news_item.get("message")),
-        # Translation-chain fields are plain text; keep them as fallback only.
         ("translated", news_item.get("translated")),
         ("message_zh", news_item.get("message_zh")),
         ("major_order.translated", major_order.get("translated")),
+        ("major_order.translated_brief", major_order.get("translated_brief")),
+        ("assignment.briefing", assignment.get("briefing")),
+        ("dispatch.message", (dispatch or {}).get("message")),
     ]
-    raw_text, text_source = "", ""
-    for source, value in candidates:
-        if _plain_rich_text(value):
-            raw_text, text_source = str(value), source
-            break
-
-    if not raw_text and _plain_rich_text(major_order.get("translated_brief")):
-        raw_text, text_source = str(major_order["translated_brief"]), "major_order.translated_brief"
-    if not raw_text and assignment.get("briefing"):
-        raw_text, text_source = str(assignment["briefing"]), "assignment.briefing"
-    if not raw_text and dispatch:
-        raw_text, text_source = str(dispatch.get("message") or ""), "dispatch.message"
+    picked = pick_localized_content(localized, fallback)
+    raw_text, text_source = "", picked["source"]
+    if text_source:
+        # Keep the original source string so split_rich_text can retain markup.
+        source_values = dict(localized + fallback)
+        raw_text = str(source_values.get(text_source) or "")
 
     banners = []
     for source in (

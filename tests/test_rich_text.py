@@ -28,6 +28,20 @@ FRONTLINE_4022 = (
     "Though the Automaton offensive continues, High Command marks the liberation "
     "of Borea as a vital turning point in the campaign."
 )
+FRONTLINE_4022_ZH = (
+    "前线战报\n\n"
+    "博瑞亚被围困的机器人守军已遭全歼，其向埃梅里亚突围的企图就此破产。"
+    "绝地潜兵与SEAF第77机动步兵并肩作战，合拢包围圈，将第77部队在生化斯坦"
+    "欠下的血债连本带利一并讨还。\n\n"
+    "尽管机器人的攻势仍在继续，最高指挥部已将博瑞亚的解放定为本次战役的关键转折点。"
+)
+FRONTLINE_4022_ZH_RICH = (
+    "<i=3>前线战报</i>\n\n"
+    "<i=1>博瑞亚</i>被围困的<i=1>机器人</i>守军已遭全歼，其向<i=1>埃梅里亚</i>"
+    "突围的企图就此破产。绝地潜兵与<i=1>SEAF第77机动步兵</i>并肩作战，合拢包围圈，"
+    "将第77部队在<i=1>生化斯坦</i>欠下的血债连本带利一并讨还。\n\n"
+    "尽管机器人的攻势仍在继续，最高指挥部已将<i=1>博瑞亚</i>的解放定为本次战役的关键转折点。"
+)
 
 
 def frontline_document():
@@ -45,7 +59,8 @@ def frontline_document():
             "published_at": "2026-12-17T05:48:39Z",
             "official_message": FRONTLINE_4022,
             "original": "FRONTLINE UPDATE\n\nThe plain English original.",
-            "translated": "前线战报\n\n这是一段会覆盖官方标记的纯文本译文。",
+            "translated": FRONTLINE_4022_ZH,
+            "translated_rich": FRONTLINE_4022_ZH_RICH,
         }],
     }
 
@@ -175,39 +190,72 @@ class RichTextParserTest(unittest.TestCase):
 
 
 class RichSourcePriorityTest(unittest.TestCase):
-    def test_news_uses_tagged_source_before_plain_model_translation(self):
+    def test_news_prefers_localized_rich_then_official_then_plain_translation(self):
         doc = frontline_document()
+        entry = orders.news_entries(doc)[0]
+        self.assertEqual(entry["source"], "translated_rich")
+        self.assertEqual(entry["title"], "前线战报")
+        self.assertEqual(entry["text"], FRONTLINE_4022_ZH)
+        self.assertEqual(data._plain_rich_text(FRONTLINE_4022_ZH_RICH),
+                         FRONTLINE_4022_ZH)
+        self.assertIn(("机器人", "yellow"), entry["rich_text"])
+        self.assertIn(("SEAF第77机动步兵", "yellow"), entry["rich_text"])
+        self.assertIn(("前线战报", "blue"), entry["rich_text"])
+        self.assertNotIn("FRONTLINE UPDATE", entry["text"])
+
+        item = doc["news"][0]
+        item.pop("translated_rich")
+        entry = orders.news_entries(doc)[0]
+        # The English official body carries rich tags but is still not Chinese.
+        self.assertEqual(entry["source"], "translated")
+        self.assertEqual(entry["text"], FRONTLINE_4022_ZH)
+        self.assertEqual(entry["rich_text"], [(FRONTLINE_4022_ZH, None)])
+
+        item["official_message"] = (
+            "<i=3>官方要闻</i>\n\n官中正文<i=1>重点</i>"
+        )
+        entry = orders.news_entries(doc)[0]
+        self.assertEqual(entry["source"], "official_message")
+        self.assertEqual(entry["rich_text"], [
+            ("官方要闻", "blue"),
+            ("\n\n官中正文", None),
+            ("重点", "yellow"),
+        ])
+
+        item["official_message"] = FRONTLINE_4022
+        entry = orders.news_entries(doc)[0]
+        self.assertEqual(entry["source"], "translated")
+        self.assertEqual(entry["rich_text"], [(entry["text"], None)])
+
+    def test_english_only_translated_rich_is_skipped_for_real_chinese(self):
+        doc = frontline_document()
+        item = doc["news"][0]
+        item["translated_rich"] = "<i=3>FRONTLINE UPDATE</i>\n\n<i=1>English</i>"
+        entry = orders.news_entries(doc)[0]
+        self.assertEqual(entry["source"], "translated")
+        self.assertEqual(entry["text"], FRONTLINE_4022_ZH)
+        self.assertEqual(entry["rich_text"], [(FRONTLINE_4022_ZH, None)])
+
+    def test_english_fallback_waits_until_every_chinese_candidate_is_absent(self):
+        doc = frontline_document()
+        item = doc["news"][0]
+        for field in ("translated_rich", "translated", "message_zh"):
+            item.pop(field, None)
         entry = orders.news_entries(doc)[0]
         self.assertEqual(entry["source"], "official_message")
         self.assertEqual(entry["title"], "FRONTLINE UPDATE")
-        self.assertEqual(entry["text"], data._plain_rich_text(FRONTLINE_4022))
         self.assertIn(("Automaton", "yellow"), entry["rich_text"])
-        self.assertIn(("77th SEAF Mobile Infantry", "yellow"), entry["rich_text"])
-        self.assertIn(("FRONTLINE UPDATE", "blue"), entry["rich_text"])
-        self.assertNotIn("纯文本译文", entry["text"])
 
-        item = doc["news"][0]
         item.pop("official_message")
-        item["raw_message"] = "<i=3>RAW</i>\n\nRAW <i=1>yellow</i>"
         entry = orders.news_entries(doc)[0]
-        self.assertEqual(entry["source"], "raw_message")
-        self.assertIn(("yellow", "yellow"), entry["rich_text"])
-
-        item.pop("raw_message")
-        item["message"] = "<i=3>MESSAGE</i>\n\nMESSAGE <i=1>yellow</i>"
-        entry = orders.news_entries(doc)[0]
-        self.assertEqual(entry["source"], "message")
-        self.assertIn(("yellow", "yellow"), entry["rich_text"])
-
-        item.pop("message")
-        entry = orders.news_entries(doc)[0]
-        self.assertEqual(entry["source"], "translated")
+        self.assertEqual(entry["source"], "original")
+        self.assertTrue(entry["text"].startswith("FRONTLINE UPDATE"))
         self.assertEqual(entry["rich_text"], [(entry["text"], None)])
 
     def test_news_entry_with_only_official_markup_is_not_filtered_out(self):
         doc = frontline_document()
         item = doc["news"][0]
-        for field in ("original", "translated", "message"):
+        for field in ("translated_rich", "original", "translated", "message"):
             item.pop(field, None)
         entry = orders.news_entries(doc)[0]
         self.assertEqual(entry["id"], 4022)
@@ -216,14 +264,19 @@ class RichSourcePriorityTest(unittest.TestCase):
 
     def test_unmarked_news_remains_plain_and_entities_decode_once(self):
         doc = frontline_document()
-        doc["news"][0]["official_message"] = "Plain update\n\nA &amp; B &#x26; C"
+        item = doc["news"][0]
+        item["official_message"] = "中文更新\n\n甲 &amp; 乙 &#x26; 丙"
+        item.pop("translated_rich")
+        item.pop("translated")
         entry = orders.news_entries(doc)[0]
         self.assertEqual(entry["source"], "official_message")
-        self.assertEqual(entry["text"], "Plain update\n\nA & B & C")
+        self.assertEqual(entry["text"], "中文更新\n\n甲 & 乙 & 丙")
         self.assertEqual(entry["rich_text"], [(entry["text"], None)])
 
     def test_plain_report_text_uses_same_source_and_never_leaks_markup(self):
         doc = frontline_document()
+        doc["news"][0].pop("translated_rich")
+        doc["news"][0].pop("translated")
         doc["news"][0]["official_message"] = (
             "<i=3>FRONTLINE UPDATE</i><br>"
             '<img src=x onerror="alert(1)">'
@@ -237,21 +290,37 @@ class RichSourcePriorityTest(unittest.TestCase):
         self.assertNotIn("<script", text)
         self.assertNotIn("onerror", text)
 
-    def test_major_order_prefers_official_then_raw_then_message(self):
+    def test_major_order_keeps_chinese_over_tagged_english(self):
         doc = major_order_document()
         content = data.major_order_content(doc)
         self.assertEqual(content["source"], "official_message")
         self.assertEqual(content["text"], "官方标题\n\n官方重点")
         self.assertIn(("重点", "yellow"), content["rich_text"])
 
-        for field, source in (
-            ("official_message", "raw_message"),
-            ("raw_message", "message"),
-            ("message", "translated"),
-        ):
-            doc["news"][0].pop(field)
-            content = data.major_order_content(doc)
-            self.assertEqual(content["source"], source)
+        doc["news"][0].pop("official_message")
+        content = data.major_order_content(doc)
+        self.assertEqual(content["source"], "translated")
+        self.assertEqual(content["text"], "翻译纯文本")
+
+        doc["news"][0].pop("translated")
+        content = data.major_order_content(doc)
+        self.assertEqual(content["source"], "message_zh")
+        doc["news"][0].pop("message_zh")
+        content = data.major_order_content(doc)
+        self.assertEqual(content["source"], "raw_message")
+        doc["news"][0].pop("raw_message")
+        content = data.major_order_content(doc)
+        self.assertEqual(content["source"], "message")
+
+    def test_major_order_prefers_localized_rich_over_chinese_official(self):
+        doc = major_order_document()
+        doc["news"][0]["translated_rich"] = (
+            "<i=3>机翻标题</i>\n\n机翻<i=1>重点</i>"
+        )
+        content = data.major_order_content(doc)
+        self.assertEqual(content["source"], "translated_rich")
+        self.assertEqual(content["text"], "机翻标题\n\n机翻重点")
+        self.assertIn(("重点", "yellow"), content["rich_text"])
 
     def test_major_order_official_outranks_raw_on_another_object(self):
         doc = major_order_document()
@@ -297,6 +366,42 @@ class RichSourcePriorityTest(unittest.TestCase):
         self.assertEqual(model["title"], "原始")
         self.assertEqual(model["body"], "另一个重点")
         self.assertIn(("重点", "yellow"), model["rich_text"])
+
+    def test_resolve_dispatch_uses_the_same_localized_contract(self):
+        doc = {
+            "fetchedAt": "2026-11-05T00:00:00Z",
+            "dispatches": [{
+                "id": 10,
+                "published": "2026-11-04T00:00:00Z",
+                "message": "<i=3>NEW STRATEGIC DIRECTIVE</i>\n\nEnglish",
+            }],
+            "news": [{
+                "id": 10,
+                "translated_rich": "<i=3>机翻指令</i>\n\n机翻<i=1>重点</i>",
+                "official_message": "<i=3>官中指令</i>\n\n官中<i=1>要点</i>",
+                "translated": "旧翻译\n\n中文正文",
+            }],
+        }
+        model = orders.resolve_dispatch(doc, preferred_id=10)
+        self.assertEqual(model["source"], "news.translated_rich")
+        self.assertEqual(model["body"], "机翻重点")
+        self.assertIn(("重点", "yellow"), model["rich_text"])
+
+        item = doc["news"][0]
+        item.pop("translated_rich")
+        model = orders.resolve_dispatch(doc, preferred_id=10)
+        self.assertEqual(model["source"], "news.official_message")
+        self.assertEqual(model["body"], "官中要点")
+
+        item["official_message"] = "<i=3>STRATEGIC DIRECTIVE</i>\n\nEnglish"
+        model = orders.resolve_dispatch(doc, preferred_id=10)
+        self.assertEqual(model["source"], "news.translated")
+        self.assertEqual(model["body"], "中文正文")
+
+        item.pop("translated")
+        model = orders.resolve_dispatch(doc, preferred_id=10)
+        self.assertEqual(model["source"], "news.official_message")
+        self.assertIn("English", model["body"])
 
     def test_resolve_dispatch_official_text_outranks_news_raw(self):
         doc = {
@@ -467,7 +572,7 @@ class ReportCardRichTextTest(unittest.TestCase):
         self.assertIn(("重点", report_card.RICH_YELLOW), calls)
         self.assertFalse(any("<i=" in value or "<ci=" in value for value, _ in calls))
 
-    def test_report_card_prefers_real_official_dispatch_over_plain_translation(self):
+    def test_report_card_uses_chinese_translated_rich_for_news(self):
         doc = frontline_document()
         doc["news"][0]["raw_message"] = "<i=3>RAW</i>\n\nRAW fallback"
         doc["news"][0]["message"] = "<i=3>MESSAGE</i>\n\nMESSAGE fallback"
@@ -491,12 +596,13 @@ class ReportCardRichTextTest(unittest.TestCase):
             path = report_card.render_report_card(temp)
             self.assertTrue(path and Path(path).is_file())
 
-        self.assertIn(("FRONTLINE UPDATE", report_card.RICH_COLORS["blue"]), calls)
-        for name in ("Automaton", "Borea", "Emeria",
-                     "77th SEAF Mobile Infantry", "Cyberstan"):
-            self.assertIn(name, [text for text, tone in calls
-                                 if tone == report_card.RICH_COLORS["yellow"]])
-        self.assertFalse(any("纯文本译文" in text for text, _tone in calls))
+        self.assertIn(("前线战报", report_card.RICH_COLORS["blue"]), calls)
+        highlighted = "".join(text for text, tone in calls
+                              if tone == report_card.RICH_COLORS["yellow"])
+        for name in ("博瑞亚", "机器人", "埃梅里亚",
+                     "SEAF第77机动步兵", "生化斯坦"):
+            self.assertIn(name, highlighted)
+        self.assertFalse(any("FRONTLINE UPDATE" in text for text, _tone in calls))
         self.assertFalse(any("<i=" in text or "<ci=" in text for text, _tone in calls))
         self.assertTrue(any(fill == report_card.RICH_YELLOW and width == 2
                             for coordinates, fill, width in rules
@@ -507,8 +613,9 @@ class ReportDeliveryRichTextTest(unittest.TestCase):
     def test_image_and_plain_target_payloads_share_safe_semantic_content(self):
         doc = frontline_document()
         view = commands.result("report", doc=doc)
-        self.assertIn("FRONTLINE UPDATE", view.text)
-        self.assertIn("Automaton", view.text)
+        self.assertIn("前线战报", view.text)
+        self.assertIn("机器人", view.text)
+        self.assertNotIn("FRONTLINE UPDATE", view.text)
         self.assertNotIn("<i=", view.text)
         self.assertNotIn("<ci=", view.text)
         self.assertNotIn("<script", view.text)
@@ -533,6 +640,8 @@ class ReportDeliveryRichTextTest(unittest.TestCase):
 
     def test_model_prompt_is_plain_and_model_output_is_sanitized(self):
         doc = frontline_document()
+        doc["news"][0].pop("translated_rich")
+        doc["news"][0].pop("translated")
         doc["news"][0]["official_message"] = (
             "<i=3>FRONTLINE UPDATE</i><br>"
             '<img src=x onerror="alert(1)">'

@@ -137,26 +137,45 @@ def resolve_dispatch(doc, matcher=None, preferred_id=None):
         return None
     key = str(row.get("id") or "")
     news_item, official_item = news.get(key, {}), official.get(key, {})
-    content = next((
-        value for value in (
-            # Tagged sources first, by field kind (official > raw > original),
-            # regardless of which object carries the field.
-            news_item.get("official_message"),
-            official_item.get("official_message"),
-            news_item.get("raw_message"),
-            official_item.get("raw_message"),
-            news_item.get("message"),
-            row.get("raw_message"),
-            row.get("message"),
-            # Translation-chain fields are plain text and only serve as fallback.
-            news_item.get("translated"),
-            news_item.get("message_zh"),
-            official_item.get("translated"),
-            row.get("original"),
-            official_item.get("original"),
-        )
-        if _text(value)
-    ), "")
+    localized = [
+        ("news.translated_rich", news_item.get("translated_rich")),
+        ("official.translated_rich", official_item.get("translated_rich")),
+        ("dispatch.translated_rich", row.get("translated_rich")),
+        ("news.official_message", news_item.get("official_message")),
+        ("official.official_message", official_item.get("official_message")),
+        ("dispatch.official_message", row.get("official_message")),
+        ("news.translated", news_item.get("translated")),
+        ("official.translated", official_item.get("translated")),
+        ("dispatch.translated", row.get("translated")),
+        ("news.message_zh", news_item.get("message_zh")),
+        ("official.message_zh", official_item.get("message_zh")),
+        ("dispatch.message_zh", row.get("message_zh")),
+        ("official.raw_message", official_item.get("raw_message")),
+        ("news.raw_message", news_item.get("raw_message")),
+        ("dispatch.raw_message", row.get("raw_message")),
+        ("news.message", news_item.get("message")),
+        ("dispatch.message", row.get("message")),
+    ]
+    fallback = [
+        ("news.official_message", news_item.get("official_message")),
+        ("official.official_message", official_item.get("official_message")),
+        ("news.raw_message", news_item.get("raw_message")),
+        ("official.raw_message", official_item.get("raw_message")),
+        ("news.message", news_item.get("message")),
+        ("dispatch.raw_message", row.get("raw_message")),
+        ("dispatch.message", row.get("message")),
+        # Translation-chain plain text only serves as a non-Chinese fallback.
+        ("news.translated", news_item.get("translated")),
+        ("news.message_zh", news_item.get("message_zh")),
+        ("official.translated", official_item.get("translated")),
+        ("dispatch.original", row.get("original")),
+        ("official.original", official_item.get("original")),
+    ]
+    picked = shared.pick_localized_content(
+        localized, fallback,
+    )
+    source_values = dict(localized + fallback)
+    content = source_values.get(picked["source"], "")
     title, body, rich_runs = shared.split_rich_text(content)
     return {
         "id": row.get("id"),
@@ -164,7 +183,8 @@ def resolve_dispatch(doc, matcher=None, preferred_id=None):
         "title": title or _text(row.get("title")),
         "body": body,
         "rich_text": rich_runs,
-        "source": official_item.get("text_source") or ("news" if news_item else "dispatch"),
+        "source": picked["source"] or official_item.get("text_source")
+                  or ("news" if news_item else "dispatch"),
     }
 
 
