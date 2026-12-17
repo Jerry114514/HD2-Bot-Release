@@ -143,7 +143,7 @@ def _draw_report_hero(dr, img, data, distribution, dist_hist):
             c.progress(label, (pct or 0) / 100, value, color=GREEN if done else GOLD, sub=sub)
             c.gap(6)
     _draw_special_orders(c, data)
-    news = [n for n in orders.filtered_news(data) if n.get("translated") or n.get("original") or n.get("message")][:3]
+    news = orders.news_entries(data, limit=3)
     width = c.width - 2 * c.pad
     left_w = (width - _ui.GUTTER) // 2 if news and dist_hist else width
     distribution_col = Canvas(left_w, pad=0, tall=300)
@@ -164,13 +164,13 @@ def _draw_report_hero(dr, img, data, distribution, dist_hist):
     if news:
         news_col.section("最新要闻", "DISPATCHES")
         for item in news:
-            runs = shared.rich_text_runs(item.get("translated") or item.get("original") or item["message"])
+            runs = item["rich_text"]
             top = news_col.y
             news_col.pad = 16
             _rich_paragraph(news_col, runs, 18)
             news_col.pad = 0
-            news_col.dr.line((3, top + 10, 3, news_col.y - 6), fill=LINE2, width=2)
-            news_col.dr.ellipse((0, top + 8, 7, top + 15), fill=BLUE)
+            news_col.dr.line((3, top + 10, 3, news_col.y - 6), fill=RICH_YELLOW, width=2)
+            news_col.dr.ellipse((0, top + 8, 7, top + 15), fill=RICH_YELLOW)
             news_col.gap(12)
     if news and dist_hist:
         c.columns(distribution_col, news_col)

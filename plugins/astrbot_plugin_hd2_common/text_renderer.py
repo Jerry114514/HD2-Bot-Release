@@ -134,8 +134,7 @@ def briefing_text(doc):
 
 def news_text(doc):
     return "\n\n".join(
-        clean(item.get("translated") or item.get("official_message") or item.get("message"))
-        for item in orders.filtered_news(doc)[:3]
+        item["text"] for item in orders.news_entries(doc, limit=3)
     )
 
 

@@ -149,7 +149,7 @@ class Hd2WarReportPlugin(PluginBase):
                           "结合指令约束、期限与当前进度说明取舍；不把解放度高固定视为最高优先级。"
                           "未知速率、陈旧数据或缺失的补给线信息必须说明，不能补造。星球名沿用输入。",
         )
-        return (response.completion_text or "").strip() or "⚠️ 分析暂不可用。"
+        return data._plain_rich_text(response.completion_text or "") or "⚠️ 分析暂不可用。"
 
     async def _new_mo_announcements(self, event, document):
         major = (orders.special_orders(document).get("major") or {})

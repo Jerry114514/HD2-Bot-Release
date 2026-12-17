@@ -9,7 +9,9 @@ from concurrent.futures import Future
 from collections import OrderedDict
 import copy
 import hashlib
+import heapq
 import html
+from html.parser import HTMLParser
 import json
 import math
 import os
@@ -465,42 +467,175 @@ def current_phase(campaign):
 
 
 # Arrowhead dispatch markup: <i=1>/<ci=3>; a bare <i>/<ci> means "1" (site parity).
-_RICH_TAG_RE = re.compile(r"<(i|ci)(?:=([0-9]+))?>([\s\S]*?)</\1>", re.I)
-_HTML_TAG_RE = re.compile(r"<[^>]*>")
-_SCRIPT_STYLE_RE = re.compile(
-    r"<\s*(?:script|style)\b[^>]*>[\s\S]*?</\s*(?:script|style)\s*>", re.I
-)
+_RICH_OPEN_RE = re.compile(r"<(i|ci)(?:=([0-9]+))?>", re.I)
 _BREAK_RE = re.compile(r"<br\s*/?>", re.I)
 _RICH_TONES = {"1": "yellow", "3": "blue"}
 _TONE_MARK = {"yellow": "\x01Y\x01", "blue": "\x01B\x01", None: "\x01E\x01"}
-_TONE_MARK_RE = re.compile("\x01[YBE]\x01")
 
 
-def _rich_text(value, tones=False):
-    """Strip dispatch markup; optionally leave tone markers for ``rich_text_runs``.
+class _DispatchMarkupParser(HTMLParser):
+    """Parse only the controlled ``i``/``ci`` pairs; every tag is consumed as markup.
 
-    Safety mirrors the site: script/style blocks are removed, only the whitelisted
-    ``<i>/<ci>`` pair is interpreted, every other tag loses its shell while its text
-    survives, and HTML entities are decoded once at the very end.  Nothing is ever
-    re-emitted as HTML.
+    HTMLParser supplies the HTML tokenisation rules (quoted attributes, comments and
+    entities) without converting our result into HTML.  Tone intervals are recorded
+    only after their matching end tag arrives, so an unclosed opening tag is stripped
+    without colouring the rest of the message.
     """
+
+    _TAG_LIKE_RE = re.compile(r"<\s*/?\s*(?=[A-Za-z!?])[^>]*(?:>|$)", re.S)
+
+    def __init__(self):
+        # convert_charrefs=False keeps user text distinct from raw markup.  Entity
+        # results are appended as literal text and are never parsed as a second tag.
+        super().__init__(convert_charrefs=False)
+        self.chars = []
+        self.intervals = []
+        self._raw = []
+        self._stack = []
+        self._sequence = 0
+
+    def _append(self, value):
+        if value:
+            self.chars.extend(value)
+
+    def _flush_raw(self):
+        if not self._raw:
+            return
+        value = "".join(self._raw)
+        self._raw.clear()
+        # A truncated raw tag is still markup to the sender.  Encoded '<' reaches
+        # handle_entityref/handle_charref and therefore never passes through here.
+        value = self._TAG_LIKE_RE.sub("", value)
+        self._append(html.unescape(value))
+
+    def _flush_before_markup(self):
+        # ``<<tag>`` makes HTMLParser return the extra '<' as data before the
+        # start tag.  It is a truncated prefix, not literal content.
+        value = "".join(self._raw)
+        if value.endswith("<"):
+            self._raw[:] = [value[:-1]] if value[:-1] else []
+        self._flush_raw()
+
+    def handle_data(self, value):
+        self._raw.append(value)
+
+    def handle_entityref(self, name):
+        self._flush_raw()
+        self._append(html.unescape(f"&{name};"))
+
+    def handle_charref(self, name):
+        self._flush_raw()
+        self._append(html.unescape(f"&#{name};"))
+
+    def handle_starttag(self, tag, attrs):
+        self._flush_before_markup()
+        if tag == "br":
+            self._append("\n")
+            return
+        match = _RICH_OPEN_RE.fullmatch(self.get_starttag_text() or "")
+        if not match:
+            # An attribute or malformed suffix disqualifies the tag.  Keep its
+            # contents, but never turn it into an emphasis directive.
+            return
+        tag = match.group(1).lower()
+        tone = _RICH_TONES.get(match.group(2) or "1")
+        self._stack.append((tag, tone, len(self.chars), self._sequence))
+        self._sequence += 1
+
+    def handle_endtag(self, tag):
+        self._flush_before_markup()
+        if tag not in ("i", "ci"):
+            return
+        index = next(
+            (position for position in range(len(self._stack) - 1, -1, -1)
+             if self._stack[position][0] == tag),
+            None,
+        )
+        if index is None:
+            return
+        _tag, tone, start, sequence = self._stack[index]
+        # Tags left open inside a mismatched close are unclosed and lose emphasis.
+        del self._stack[index:]
+        if tone and len(self.chars) > start:
+            self.intervals.append((start, len(self.chars), tone, sequence))
+
+    def handle_comment(self, value):
+        self._flush_before_markup()
+
+    def handle_decl(self, value):
+        self._flush_before_markup()
+
+    def handle_pi(self, value):
+        self._flush_before_markup()
+
+    def unknown_decl(self, value):
+        self._flush_before_markup()
+
+    def finish(self):
+        self.close()
+        self._flush_raw()
+        tones = [None] * len(self.chars)
+        if self.intervals:
+            # Later openings are inner spans.  A max heap picks the innermost
+            # active interval while expired intervals are discarded lazily.
+            intervals = sorted(self.intervals, key=lambda row: row[0])
+            active = []
+            cursor = 0
+            for position in range(len(self.chars)):
+                while cursor < len(intervals) and intervals[cursor][0] <= position:
+                    start, end, tone, sequence = intervals[cursor]
+                    heapq.heappush(active, (-sequence, end, tone))
+                    cursor += 1
+                while active and active[0][1] <= position:
+                    heapq.heappop(active)
+                if active:
+                    tones[position] = active[0][2]
+        runs = []
+        start = 0
+        while start < len(self.chars):
+            end = start + 1
+            while end < len(self.chars) and tones[end] == tones[start]:
+                end += 1
+            text = "".join(self.chars[start:end])
+            if text:
+                runs.append((text, tones[start]))
+            start = end
+        return runs
+
+
+def _rich_runs(value):
     text = str(value or "")
     for marker in _TONE_MARK.values():
         text = text.replace(marker, "")
     text = text.replace("\x01", "").replace("\x02", "")
-    text = _SCRIPT_STYLE_RE.sub("", text).replace("\r\n", "\n").replace("\r", "\n")
+    text = text.replace("\r\n", "\n").replace("\r", "\n")
+    if not text:
+        return []
+    parser = _DispatchMarkupParser()
+    try:
+        parser.feed(text)
+        return parser.finish()
+    except Exception:
+        # HTMLParser is deliberately tolerant, but malformed declarations have
+        # changed exception behaviour between Python versions.  The fallback is
+        # conservative: remove every tag-like span and assign no emphasis.
+        plain = _BREAK_RE.sub("\n", text)
+        plain = re.sub(
+            r"<\s*/?\s*(?=[A-Za-z!?])[^>]*(?:>|$)", "", plain, flags=re.S
+        )
+        plain = html.unescape(plain)
+        return [(plain, None)] if plain else []
 
-    def replace(match):
-        tone = _RICH_TONES.get(match.group(2) or "1")
-        inner = match.group(3)
-        if not tones or tone is None:
-            return inner
-        return _TONE_MARK[tone] + inner + _TONE_MARK[None]
 
-    text = _RICH_TAG_RE.sub(replace, text)
-    text = _BREAK_RE.sub("\n", text)
-    text = _HTML_TAG_RE.sub("", text)
-    return html.unescape(text)
+def _rich_text(value, tones=False):
+    """Return safe plain text, optionally with internal tone marks for parity."""
+    runs = _rich_runs(value)
+    if not tones:
+        return "".join(text for text, _tone in runs)
+    return "".join(
+        (_TONE_MARK[tone] + text + _TONE_MARK[None]) if tone else text
+        for text, tone in runs
+    )
 
 
 def _plain_rich_text(value):
@@ -509,31 +644,7 @@ def _plain_rich_text(value):
 
 def rich_text_runs(value):
     """Return ``[(text, "yellow"|"blue"|None), ...]`` with adjacent runs merged."""
-    text = _rich_text(value, tones=True)
-    runs = []
-    stack = []
-    position = 0
-    for match in _TONE_MARK_RE.finditer(text):
-        chunk = text[position:match.start()]
-        if chunk:
-            runs.append((chunk, stack[-1] if stack else None))
-        marker = match.group(0)
-        if marker == _TONE_MARK[None]:
-            if stack:
-                stack.pop()
-        else:
-            stack.append("yellow" if marker == _TONE_MARK["yellow"] else "blue")
-        position = match.end()
-    tail = text[position:]
-    if tail:
-        runs.append((tail, stack[-1] if stack else None))
-    combined = []
-    for part, tone in runs:
-        if combined and combined[-1][1] == tone:
-            combined[-1] = (combined[-1][0] + part, tone)
-        elif part:
-            combined.append((part, tone))
-    return combined
+    return _rich_runs(value)
 
 
 def split_rich_text(value):
@@ -548,6 +659,45 @@ def split_rich_text(value):
         if dropped:
             kept.append(line)
     return title, body, rich_text_runs("\n".join(kept).strip())
+
+
+NEWS_SOURCE_FIELDS = (
+    "official_message",
+    "raw_message",
+    "message",
+    # Translation-chain fields are plain text and only fill gaps left by all
+    # source-bearing fields.  Keep them in the order used by the image cards.
+    "translated",
+    "message_zh",
+    "original",
+)
+
+
+def dispatch_content(item):
+    """Resolve one news/dispatch object without preferring plain translations.
+
+    The first non-empty source-bearing field wins.  Its controlled markup becomes
+    styled runs here, so every downstream image renderer sees the same selection;
+    ``text`` is the safe plain-text projection for text replies and model input.
+    """
+    if not isinstance(item, dict):
+        return {"source": "", "title": "", "text": "", "rich_text": []}
+    for source in NEWS_SOURCE_FIELDS:
+        value = item.get(source)
+        if value is None:
+            continue
+        runs = rich_text_runs(value)
+        text = "".join(part for part, _tone in runs).strip()
+        if not text:
+            continue
+        title = text.splitlines()[0].strip() if text else ""
+        return {
+            "source": source,
+            "title": title,
+            "text": text,
+            "rich_text": runs,
+        }
+    return {"source": "", "title": "", "text": "", "rich_text": []}
 
 
 def _split_text(value):

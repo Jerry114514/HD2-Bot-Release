@@ -382,6 +382,25 @@ def filtered_news(doc):
     ]
 
 
+def news_entries(doc, limit=3):
+    """Return renderable latest-news entries, newest list order preserved."""
+    if limit is not None and limit <= 0:
+        return []
+    entries = []
+    for item in filtered_news(doc):
+        content = shared.dispatch_content(item)
+        if not content["text"]:
+            continue
+        entries.append({
+            **content,
+            "id": item.get("id"),
+            "published": item.get("published") or item.get("published_at"),
+        })
+        if limit is not None and len(entries) >= limit:
+            break
+    return entries
+
+
 def special_orders_text(doc, models=None):
     models = models or special_orders(doc)
     blocks = ["📌 独立指令通道"]
