@@ -1274,5 +1274,15 @@
     "name": "TOXIC MIASMA STRAIN",
     "description": "A toxic miasma strain of Terminids has been reported on this planet.",
     "description_cn": "该星球上的终结族出现了新的毒瘴变种，行动时请留意相关敌情。"
+  },
+  "1435": {
+    "galacticEffectId": 1435,
+    "name": "BotNet Squadron",
+    "description_cn": "机器人网络中队正在这颗星球上威胁理应属于超级地球的领空。自动扫射机压制绝地潜兵的移动，而围攻巡洋舰负责释放轨道轰炸，其唯一目的就是破坏民主的光荣进军。"
+  },
+  "1436": {
+    "galacticEffectId": 1436,
+    "name": "BotNet Squadron",
+    "description_cn": "机器人网络中队正在这颗星球上威胁理应属于超级地球的领空。自动扫射机压制绝地潜兵的移动，而围攻巡洋舰负责释放轨道轰炸，其唯一目的就是破坏民主的光荣进军。"
   }
 }

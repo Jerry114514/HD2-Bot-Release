@@ -19,9 +19,12 @@ class EffectCatalogSyncTest(unittest.TestCase):
         cls.variables = json.loads(
             (TABLES / "hd2_variables.json").read_text(encoding="utf-8")
         )
+        cls.values = json.loads(
+            (TABLES / "effect_values.json").read_text(encoding="utf-8")
+        )["effects"]
 
     def test_name_mapping_contains_reference_corrections(self):
-        self.assertEqual(len(self.names), 235)
+        self.assertEqual(len(self.names), 237)
         expected = {
             "12": "额外奖励",
             "71": "情报包裹遭泄露",
@@ -38,6 +41,8 @@ class EffectCatalogSyncTest(unittest.TestCase):
             "1395": "终结族遏制体系+",
             "1400": "超级地球武装部队驻守",
             "1402": "无票者变种",
+            "1435": "机器人网络中队",
+            "1436": "机器人网络中队",
         }
         for effect_id, name in expected.items():
             self.assertEqual(self.names[effect_id], name)
@@ -66,6 +71,51 @@ class EffectCatalogSyncTest(unittest.TestCase):
         self.assertIn(
             "终结族的蟑龙变种",
             self.details["1306"]["description_cn"],
+        )
+
+    def test_botnet_squadron_effect_ids_are_synchronized(self):
+        description = (
+            "机器人网络中队正在这颗星球上威胁理应属于超级地球的领空。"
+            "自动扫射机压制绝地潜兵的移动，而围攻巡洋舰负责释放轨道轰炸，"
+            "其唯一目的就是破坏民主的光荣进军。"
+        )
+        for effect_id in ("1435", "1436"):
+            self.assertEqual(self.names[effect_id], "机器人网络中队")
+            self.assertEqual(
+                self.details[effect_id],
+                {
+                    "galacticEffectId": int(effect_id),
+                    "name": "BotNet Squadron",
+                    "description_cn": description,
+                },
+            )
+
+        entries = [
+            entry
+            for category in self.variables["categories"]
+            for entry in category.get("entries", [])
+        ]
+        squadron = next(
+            entry
+            for entry in entries
+            if entry["key"] == "BotNet Squadron"
+        )
+        self.assertEqual(squadron["cn"], "机器人网络中队")
+        self.assertEqual(squadron["desc"], description)
+        self.assertEqual(squadron["effect_ids"], [1435, 1436])
+        self.assertEqual(
+            {
+                effect_id: (
+                    self.values[effect_id]["t"],
+                    self.values[effect_id]["vt"],
+                    self.values[effect_id]["v"],
+                )
+                for effect_id in ("1435", "1436")
+            },
+            {
+                "1435": (40, [16, 0], [3178831684, 0]),
+                "1436": (71, [16, 0], [2780311998, 0]),
+            },
         )
 
     def test_variable_catalog_uses_corrected_names_and_descriptions(self):
