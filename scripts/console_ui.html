@@ -1,0 +1,946 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>HD2 真理部控制台</title>
+  <style>
+    :root {
+      --bg: #090b10;
+      --surface: #11141b;
+      --surface-2: #171b24;
+      --surface-3: #1d222d;
+      --line: #29303d;
+      --line-strong: #394354;
+      --text: #f2f4f7;
+      --muted: #929cab;
+      --quiet: #667181;
+      --amber: #f5c518;
+      --amber-soft: rgba(245, 197, 24, .12);
+      --cyan: #5ba3d0;
+      --cyan-soft: rgba(91, 163, 208, .13);
+      --green: #52d3a0;
+      --red: #f47777;
+      --shadow: 0 18px 55px rgba(0, 0, 0, .34);
+      --radius: 16px;
+    }
+    * { box-sizing: border-box; }
+    html { background: var(--bg); }
+    body {
+      margin: 0;
+      min-width: 300px;
+      min-height: 100vh;
+      background:
+        radial-gradient(800px 440px at 78% -8%, rgba(63, 114, 158, .16), transparent 68%),
+        var(--bg);
+      color: var(--text);
+      font-family: Inter, "Segoe UI", "Microsoft YaHei UI", "Microsoft YaHei", sans-serif;
+      font-size: 14px;
+      line-height: 1.5;
+    }
+    button, input, textarea, select { font: inherit; }
+    button { color: inherit; }
+    button, select { -webkit-tap-highlight-color: transparent; }
+    :focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
+    code {
+      color: #c7d5e6;
+      background: rgba(255, 255, 255, .045);
+      border: 1px solid rgba(255, 255, 255, .055);
+      border-radius: 5px;
+      padding: 1px 5px;
+      font: 12px Consolas, "SFMono-Regular", monospace;
+    }
+    .app-shell { display: grid; grid-template-columns: 252px minmax(0, 1fr); min-height: 100vh; }
+
+    /* Sidebar */
+    .sidebar {
+      position: sticky;
+      top: 0;
+      z-index: 10;
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      padding: 24px 18px 18px;
+      background: rgba(12, 15, 21, .94);
+      border-right: 1px solid var(--line);
+      backdrop-filter: blur(18px);
+    }
+    .brand { display: flex; align-items: center; gap: 12px; padding: 0 8px 23px; }
+    .brand-mark {
+      display: grid;
+      width: 40px;
+      height: 40px;
+      place-items: center;
+      flex: 0 0 auto;
+      border-radius: 11px;
+      background: var(--amber);
+      color: #15130b;
+      font: 800 13px/1 Consolas, monospace;
+      letter-spacing: -.4px;
+      box-shadow: 0 0 0 5px rgba(245, 197, 24, .07);
+    }
+    .brand strong { display: block; font-size: 15px; letter-spacing: .02em; }
+    .brand small { display: block; margin-top: 2px; color: var(--quiet); font: 10px Consolas, monospace; letter-spacing: .15em; }
+    .nav-label, .section-kicker {
+      color: var(--quiet);
+      font: 700 10px/1.2 Consolas, monospace;
+      letter-spacing: .15em;
+      text-transform: uppercase;
+    }
+    .nav-label { padding: 0 10px 9px; }
+    .nav { display: grid; gap: 4px; }
+    .nav button {
+      display: grid;
+      grid-template-columns: 28px 1fr;
+      gap: 9px;
+      align-items: center;
+      width: 100%;
+      min-height: 48px;
+      padding: 7px 10px;
+      border: 1px solid transparent;
+      border-radius: 11px;
+      background: transparent;
+      color: var(--muted);
+      text-align: left;
+      cursor: pointer;
+    }
+    .nav button:hover { color: var(--text); background: rgba(255, 255, 255, .035); }
+    .nav button.active {
+      color: var(--text);
+      border-color: rgba(245, 197, 24, .18);
+      background: linear-gradient(90deg, var(--amber-soft), rgba(245, 197, 24, .025));
+    }
+    .nav-mark {
+      display: grid;
+      width: 27px;
+      height: 27px;
+      place-items: center;
+      border: 1px solid currentColor;
+      border-radius: 8px;
+      color: var(--quiet);
+      font: 700 9px Consolas, monospace;
+    }
+    .nav button.active .nav-mark { border-color: var(--amber); color: var(--amber); }
+    .nav-copy strong { display: block; font-size: 13px; line-height: 1.35; }
+    .nav-copy small { display: block; margin-top: 1px; color: var(--quiet); font: 9px Consolas, monospace; letter-spacing: .08em; }
+    .sidebar-spacer { flex: 1; }
+    .target-box {
+      padding: 13px;
+      border: 1px solid var(--line);
+      border-radius: 13px;
+      background: var(--surface);
+    }
+    .target-box label { display: block; margin-bottom: 8px; }
+    select, input[type="text"], textarea {
+      width: 100%;
+      border: 1px solid var(--line);
+      border-radius: 9px;
+      background: #0c1017;
+      color: var(--text);
+      outline: none;
+    }
+    select { height: 38px; padding: 0 30px 0 10px; }
+    input[type="text"], textarea { padding: 10px 12px; }
+    textarea { min-height: 96px; resize: vertical; }
+    select:focus, input[type="text"]:focus, textarea:focus { border-color: var(--cyan); box-shadow: 0 0 0 3px rgba(91, 163, 208, .09); }
+    .link-btn {
+      padding: 0;
+      border: 0;
+      background: none;
+      color: var(--cyan);
+      font-size: 12px;
+      cursor: pointer;
+    }
+    .target-box .link-btn { margin-top: 9px; }
+    .local-note { display: flex; align-items: center; gap: 8px; padding: 16px 5px 0; color: var(--quiet); font: 10px Consolas, monospace; }
+    .local-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--green); box-shadow: 0 0 0 4px rgba(82, 211, 160, .08); }
+
+    /* Main layout */
+    .main { min-width: 0; padding: 28px 32px 72px; }
+    .topbar { display: flex; align-items: flex-start; gap: 24px; max-width: 1420px; margin: 0 auto 24px; }
+    .topbar h1 { margin: 5px 0 3px; font-size: clamp(24px, 2.4vw, 34px); line-height: 1.15; letter-spacing: -.035em; }
+    .topbar p { margin: 0; color: var(--muted); font-size: 13px; }
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      flex: 0 0 auto;
+      margin-left: auto;
+      margin-top: 4px;
+      padding: 8px 12px;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      background: rgba(17, 20, 27, .72);
+      color: var(--muted);
+      font-size: 12px;
+      white-space: nowrap;
+    }
+    .status-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--green); }
+    .status-pill[data-state="busy"] .status-dot { background: var(--amber); animation: pulse 1s infinite alternate; }
+    .status-pill[data-state="error"] .status-dot { background: var(--red); }
+    @keyframes pulse { to { opacity: .35; } }
+    .view { display: none; max-width: 1420px; margin: 0 auto; }
+    .view.active { display: block; animation: view-in .18s ease-out; }
+    @keyframes view-in { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: none; } }
+    .panel {
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      background: linear-gradient(145deg, rgba(24, 29, 39, .94), rgba(16, 19, 27, .96));
+      box-shadow: 0 10px 34px rgba(0, 0, 0, .14);
+    }
+    .panel-pad { padding: 22px; }
+    .panel-head { display: flex; gap: 16px; align-items: flex-start; margin-bottom: 19px; }
+    .panel-head h2, .panel-head h3 { margin: 4px 0 3px; letter-spacing: -.015em; }
+    .panel-head h2 { font-size: 20px; }
+    .panel-head h3 { font-size: 16px; }
+    .panel-head p { margin: 0; color: var(--muted); font-size: 12px; }
+    .head-meta { margin-left: auto; flex: 0 0 auto; }
+    .target-badge {
+      display: inline-flex;
+      padding: 5px 10px;
+      border: 1px solid rgba(245, 197, 24, .22);
+      border-radius: 999px;
+      background: var(--amber-soft);
+      color: var(--amber);
+      font: 700 11px Consolas, monospace;
+    }
+    .send-layout { display: grid; grid-template-columns: minmax(0, 1.75fr) minmax(280px, .8fr); gap: 16px; align-items: start; }
+    .command-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+    .command-tile {
+      position: relative;
+      min-height: 96px;
+      padding: 14px;
+      overflow: hidden;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      background: rgba(10, 13, 19, .62);
+      text-align: left;
+      cursor: pointer;
+      transition: border-color .15s, transform .15s, background .15s;
+    }
+    .command-tile:hover { border-color: var(--line-strong); background: var(--surface-3); transform: translateY(-1px); }
+    .command-tile.primary { border-color: rgba(245, 197, 24, .26); background: linear-gradient(145deg, rgba(245, 197, 24, .11), rgba(10, 13, 19, .65)); }
+    .command-tile .cmd { color: var(--cyan); font: 700 11px Consolas, monospace; }
+    .command-tile.primary .cmd { color: var(--amber); }
+    .command-tile strong { display: block; margin-top: 10px; font-size: 15px; }
+    .command-tile small { display: block; margin-top: 2px; color: var(--muted); font-size: 11px; }
+    .command-tile::after { content: "→"; position: absolute; right: 13px; top: 12px; color: var(--quiet); }
+    .tip-strip { display: flex; align-items: center; gap: 12px; margin-top: 15px; padding: 11px 13px; border-radius: 10px; background: rgba(91, 163, 208, .07); color: var(--muted); font-size: 12px; }
+    .tip-strip b { color: var(--cyan); font-weight: 600; }
+    .broadcast-list { display: grid; gap: 8px; }
+    .broadcast-list button {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      min-height: 47px;
+      padding: 0 13px;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      background: rgba(10, 13, 19, .55);
+      cursor: pointer;
+      text-align: left;
+    }
+    .broadcast-list button:hover { border-color: rgba(91, 163, 208, .45); background: var(--cyan-soft); }
+    .broadcast-list strong { font-size: 13px; font-weight: 600; }
+    .broadcast-list span { color: var(--muted); font: 10px Consolas, monospace; text-transform: uppercase; letter-spacing: .08em; }
+    .panel-note { margin: 14px 0 0; color: var(--quiet); font-size: 11px; line-height: 1.65; }
+    .broadcast-all-link {
+      width: 100%;
+      margin-top: 10px;
+      padding: 10px;
+      border: 1px dashed var(--line-strong);
+      border-radius: 10px;
+      background: transparent;
+      color: var(--muted);
+      cursor: pointer;
+      font-size: 12px;
+    }
+    .broadcast-all-link:hover { color: var(--text); border-color: var(--cyan); }
+
+    /* Forms and tools */
+    .tool-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+    .tool-card { padding: 20px; }
+    .tool-card h3 { display: flex; align-items: center; gap: 9px; margin: 0 0 5px; font-size: 16px; }
+    .tool-index { color: var(--amber); font: 700 10px Consolas, monospace; }
+    .tool-card > p { min-height: 38px; margin: 0 0 15px; color: var(--muted); font-size: 12px; line-height: 1.6; }
+    .field-label { display: block; margin-bottom: 6px; color: var(--quiet); font: 700 10px Consolas, monospace; letter-spacing: .1em; }
+    .button-row { display: flex; gap: 9px; flex-wrap: wrap; margin-top: 11px; }
+    .btn {
+      min-height: 38px;
+      padding: 0 14px;
+      border: 1px solid var(--line-strong);
+      border-radius: 9px;
+      background: var(--surface-3);
+      color: var(--text);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .btn:hover { border-color: #526078; background: #252b38; }
+    .btn.primary { border-color: var(--amber); background: var(--amber); color: #17150c; }
+    .btn.primary:hover { filter: brightness(1.06); }
+    .btn.blue { border-color: rgba(91, 163, 208, .42); background: var(--cyan-soft); color: #b8ddf5; }
+    .btn.quiet { background: transparent; color: var(--muted); }
+    .btn.danger { border-color: rgba(244, 119, 119, .35); background: rgba(244, 119, 119, .09); color: #ffc1c1; }
+    .btn.small { min-height: 32px; padding: 0 10px; font-size: 12px; }
+    .btn:disabled { opacity: .42; cursor: wait; }
+    .grow { flex: 1; }
+    .lab-panel { margin-top: 16px; padding: 21px; }
+    .command-input-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; }
+    .shortcut-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 11px; }
+    .shortcut {
+      padding: 5px 9px;
+      border: 1px solid var(--line);
+      border-radius: 7px;
+      background: rgba(10, 13, 19, .5);
+      color: var(--muted);
+      font: 11px Consolas, monospace;
+      cursor: pointer;
+    }
+    .shortcut:hover { border-color: var(--cyan); color: var(--text); }
+
+    /* System */
+    .system-layout { display: grid; grid-template-columns: minmax(280px, .75fr) minmax(0, 1.35fr); gap: 16px; align-items: start; }
+    .group-card { min-height: 100%; }
+    .group-count { margin: 20px 0; padding: 17px; border-left: 2px solid var(--amber); background: var(--amber-soft); border-radius: 0 10px 10px 0; }
+    .group-count strong { display: block; font: 700 25px Consolas, monospace; color: var(--amber); }
+    .group-count span { color: var(--muted); font-size: 12px; }
+    .runtime-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+    .runtime-action {
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      min-height: 58px;
+      padding: 10px 12px;
+      border: 1px solid var(--line);
+      border-radius: 11px;
+      background: rgba(10, 13, 19, .5);
+      cursor: pointer;
+      text-align: left;
+    }
+    .runtime-action:hover { border-color: var(--line-strong); background: var(--surface-3); }
+    .runtime-action .number { display: grid; place-items: center; width: 28px; height: 28px; flex: 0 0 auto; border-radius: 8px; background: var(--surface-3); color: var(--cyan); font: 700 10px Consolas, monospace; }
+    .runtime-action strong { display: block; font-size: 13px; }
+    .runtime-action small { display: block; color: var(--quiet); font-size: 10px; }
+    .notice { margin-top: 16px; padding: 13px 14px; border: 1px solid var(--line); border-radius: 11px; background: rgba(91, 163, 208, .055); color: var(--muted); font-size: 12px; line-height: 1.7; }
+    .notice strong { color: var(--text); font-weight: 600; }
+
+    /* Logs */
+    .logs-panel { padding: 0; overflow: hidden; }
+    .logs-head { display: flex; align-items: flex-start; gap: 16px; padding: 21px 21px 17px; border-bottom: 1px solid var(--line); }
+    .logs-head h2 { margin: 4px 0 2px; font-size: 19px; }
+    .logs-head p { margin: 0; color: var(--muted); font-size: 12px; }
+    .live-chip { display: inline-flex; align-items: center; gap: 6px; margin-left: auto; padding: 5px 9px; border: 1px solid var(--line); border-radius: 99px; color: var(--muted); font: 10px Consolas, monospace; }
+    .live-chip i { width: 6px; height: 6px; border-radius: 50%; background: var(--green); }
+    .log-tools { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; padding: 13px 21px; border-bottom: 1px solid var(--line); background: rgba(10, 13, 19, .34); }
+    .filter-btn { padding: 5px 10px; border: 1px solid transparent; border-radius: 7px; background: transparent; color: var(--muted); cursor: pointer; font-size: 12px; }
+    .filter-btn:hover { color: var(--text); }
+    .filter-btn.active { border-color: rgba(245, 197, 24, .2); background: var(--amber-soft); color: var(--amber); }
+    .log-search { width: 220px; margin-left: auto; }
+    .log-search input { height: 34px; padding: 0 10px; }
+    .log-table-wrap { max-height: 520px; overflow: auto; }
+    .log-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+    .log-table th { position: sticky; top: 0; z-index: 1; padding: 10px 13px; background: #151a23; color: var(--quiet); border-bottom: 1px solid var(--line); text-align: left; font-weight: 600; white-space: nowrap; }
+    .log-table td { padding: 9px 13px; border-bottom: 1px solid rgba(41, 48, 61, .66); color: #bec6d1; }
+    .log-table tr:hover td { background: rgba(255, 255, 255, .022); }
+    .log-table .detail-row:hover td { background: transparent; }
+    .log-detail-cell { background: rgba(8, 11, 16, .78) !important; color: #aeb9ca !important; white-space: pre-wrap; font: 12px/1.75 Consolas, "Microsoft YaHei", monospace; }
+    .mini { min-width: 0; padding: 4px 9px; border: 1px solid var(--line); border-radius: 7px; background: transparent; color: var(--muted); cursor: pointer; font-size: 11px; }
+    .mini:hover { color: var(--text); border-color: var(--cyan); }
+    .empty-state { padding: 40px 18px !important; color: var(--quiet) !important; text-align: center; }
+
+    /* Result drawer */
+    .output {
+      position: fixed;
+      right: 24px;
+      bottom: 24px;
+      z-index: 40;
+      width: min(490px, calc(100vw - 32px));
+      max-height: min(620px, calc(100vh - 48px));
+      display: none;
+      flex-direction: column;
+      overflow: hidden;
+      border: 1px solid var(--line-strong);
+      border-radius: 15px;
+      background: #11151d;
+      box-shadow: var(--shadow);
+    }
+    .output.show { display: flex; animation: drawer-in .18s ease-out; }
+    @keyframes drawer-in { from { opacity: 0; transform: translateY(12px); } }
+    .output-head { display: flex; align-items: center; gap: 9px; min-height: 47px; padding: 0 12px 0 16px; border-bottom: 1px solid var(--line); background: #171c26; }
+    .output-head .head { flex: 1; color: var(--amber); font-size: 13px; font-weight: 700; }
+    .output-body { padding: 15px 17px 18px; overflow: auto; white-space: pre-wrap; word-break: break-word; color: #cbd3df; font: 12px/1.75 Consolas, "Microsoft YaHei", monospace; }
+
+    /* Group manager */
+    .modal { position: fixed; inset: 0; z-index: 60; display: none; align-items: center; justify-content: center; padding: 24px; background: rgba(4, 6, 10, .78); backdrop-filter: blur(5px); }
+    .modal.show { display: flex; }
+    .modal-box { width: min(720px, 96vw); max-height: min(760px, 90vh); overflow: auto; border: 1px solid var(--line-strong); border-radius: 17px; background: #131720; box-shadow: var(--shadow); }
+    .modal-head { position: sticky; top: 0; z-index: 2; display: flex; align-items: flex-start; gap: 16px; padding: 20px 22px 17px; border-bottom: 1px solid var(--line); background: rgba(19, 23, 32, .96); backdrop-filter: blur(14px); }
+    .modal-head h3 { margin: 3px 0 2px; font-size: 18px; }
+    .modal-head p { margin: 0; color: var(--muted); font-size: 12px; }
+    .modal-close { width: 34px; height: 34px; margin-left: auto; border: 1px solid var(--line); border-radius: 9px; background: transparent; color: var(--muted); cursor: pointer; }
+    .modal-close:hover { color: var(--text); border-color: var(--line-strong); }
+    .modal-content { padding: 19px 22px 22px; }
+    .grp-src { margin-bottom: 14px; color: var(--muted); font-size: 12px; line-height: 1.8; word-break: break-word; }
+    .grp-migrate { display: flex; align-items: center; gap: 12px; justify-content: space-between; margin-bottom: 14px; padding: 11px 12px; border: 1px solid rgba(245, 197, 24, .24); border-radius: 10px; background: var(--amber-soft); color: #e8cf84; font-size: 12px; line-height: 1.7; }
+    .grp-list { display: flex; flex-wrap: wrap; gap: 8px; min-height: 38px; margin: 11px 0 16px; }
+    .grp-chip { display: inline-flex; align-items: center; gap: 8px; padding: 5px 8px 5px 11px; border: 1px solid var(--line); border-radius: 99px; background: #0e1219; color: #d3d9e2; font: 12px Consolas, monospace; }
+    .grp-chip.default { border-color: rgba(245, 197, 24, .35); color: var(--amber); }
+    .grp-chip span { display: grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; background: rgba(244, 119, 119, .1); color: var(--red); cursor: pointer; font: 700 11px sans-serif; }
+    .grp-row { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
+    .grp-row input { flex: 1; min-width: 170px; }
+    .grp-status { display: none; max-height: 220px; overflow: auto; margin-top: 13px; padding: 12px; border: 1px solid var(--line); border-radius: 10px; background: #0c1017; color: #b8c4d8; white-space: pre-wrap; font: 12px/1.7 Consolas, "Microsoft YaHei", monospace; }
+    .grp-status.show { display: block; }
+    .hint { color: var(--quiet); font-size: 11px; line-height: 1.7; }
+
+    @media (max-width: 1120px) {
+      .command-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      .tool-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    @media (max-width: 900px) {
+      .app-shell { display: block; }
+      .sidebar { position: static; height: auto; padding: 15px 16px 12px; border-right: 0; border-bottom: 1px solid var(--line); }
+      .brand { padding: 0 2px 13px; }
+      .brand-mark { width: 35px; height: 35px; }
+      .nav-label, .local-note, .sidebar-spacer { display: none; }
+      .nav { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px; }
+      .nav button { display: flex; justify-content: center; min-height: 38px; padding: 4px 5px; text-align: center; }
+      .nav-mark, .nav-copy small { display: none; }
+      .nav-copy strong { font-size: 12px; }
+      .target-box { display: grid; grid-template-columns: auto minmax(120px, 1fr) auto; gap: 8px; align-items: center; margin-top: 10px; padding: 8px 9px; }
+      .target-box label { margin: 0; }
+      .target-box .link-btn { margin: 0; white-space: nowrap; }
+      .main { padding: 21px 18px 80px; }
+      .send-layout, .system-layout { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 640px) {
+      .topbar { display: block; margin-bottom: 17px; }
+      .status-pill { margin: 12px 0 0; }
+      .command-grid, .tool-grid, .runtime-grid { grid-template-columns: 1fr 1fr; }
+      .command-tile { min-height: 88px; padding: 12px; }
+      .panel-pad, .tool-card, .lab-panel { padding: 16px; }
+      .head-meta { display: none; }
+      .command-input-row { grid-template-columns: 1fr; }
+      .log-search { width: 100%; margin-left: 0; }
+      .log-tools { padding: 11px 14px; }
+      .logs-head { padding: 17px 15px 13px; }
+      .log-table th, .log-table td { padding: 8px 10px; }
+      .output { right: 10px; bottom: 10px; width: calc(100vw - 20px); max-height: 70vh; }
+      .modal { padding: 10px; align-items: flex-end; }
+      .modal-box { max-height: 92vh; }
+      .grp-migrate { align-items: flex-start; flex-direction: column; }
+    }
+    @media (max-width: 420px) {
+      .command-grid, .tool-grid, .runtime-grid { grid-template-columns: 1fr; }
+      .nav button { min-height: 42px; }
+      .nav-copy strong { font-size: 11px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation: none !important; transition: none !important; }
+    }
+  </style>
+</head>
+<body>
+<div class="app-shell">
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="brand-mark">HD2</div>
+      <div><strong>真理部控制台</strong><small>FIELD OPERATIONS</small></div>
+    </div>
+    <div class="nav-label">Operations</div>
+    <nav class="nav" aria-label="控制台分区">
+      <button type="button" class="active" data-view="send" onclick="showView('send')">
+        <span class="nav-mark">01</span><span class="nav-copy"><strong>调度台</strong><small>QUICK SEND</small></span>
+      </button>
+      <button type="button" data-view="tools" onclick="showView('tools')">
+        <span class="nav-mark">02</span><span class="nav-copy"><strong>内容工具</strong><small>CONTENT LAB</small></span>
+      </button>
+      <button type="button" data-view="system" onclick="showView('system')">
+        <span class="nav-mark">03</span><span class="nav-copy"><strong>群组与运行</strong><small>SYSTEM</small></span>
+      </button>
+      <button type="button" data-view="logs" onclick="showView('logs')">
+        <span class="nav-mark">04</span><span class="nav-copy"><strong>执行日志</strong><small>ACTIVITY</small></span>
+      </button>
+    </nav>
+    <div class="sidebar-spacer"></div>
+    <div class="target-box">
+      <label class="section-kicker" for="targetGroup">当前发送目标</label>
+      <select id="targetGroup" onchange="updateTargetHint()"><option value="">加载群组...</option></select>
+      <button type="button" class="link-btn" onclick="openGroupDialog()">管理推送群 →</button>
+    </div>
+    <div class="local-note"><span class="local-dot"></span>LOCAL · 127.0.0.1</div>
+  </aside>
+
+  <main class="main">
+    <header class="topbar">
+      <div>
+        <div class="section-kicker" id="viewKicker">DIRECT DISPATCH</div>
+        <h1 id="viewTitle">调度台</h1>
+        <p id="viewSubtitle">选择目标群，快速发送战况与协作工具。</p>
+      </div>
+      <div class="status-pill" id="statusBox" data-state="ok"><span class="status-dot"></span><span id="status">服务就绪</span></div>
+    </header>
+
+    <section class="view active" id="view-send" aria-labelledby="viewTitle">
+      <div class="send-layout">
+        <article class="panel panel-pad">
+          <div class="panel-head">
+            <div><div class="section-kicker">Target Dispatch</div><h2>向当前群发送</h2><p>调用机器人生成结果，再推送到左侧所选群。</p></div>
+            <span class="target-badge head-meta" id="targetBadge">读取中</span>
+          </div>
+          <div class="command-grid action-grid">
+            <button type="button" class="command-tile primary action-btn" onclick="run('inject_push','/战报',{group:targetGroup()})"><span class="cmd">/战报</span><strong>银河战报</strong><small>实时战况与最新要闻</small></button>
+            <button type="button" class="command-tile action-btn" onclick="run('inject_push','/dss',{group:targetGroup()})"><span class="cmd">/dss</span><strong>民主空间站</strong><small>行动与资源进度</small></button>
+            <button type="button" class="command-tile action-btn" onclick="run('inject_push','/战线',{group:targetGroup()})"><span class="cmd">/战线</span><strong>战线总览</strong><small>进攻与防御态势</small></button>
+            <button type="button" class="command-tile action-btn" onclick="run('inject_push','/战役',{group:targetGroup()})"><span class="cmd">/战役</span><strong>战役简报</strong><small>阶段与奖励档案</small></button>
+            <button type="button" class="command-tile action-btn" onclick="run('inject_push','/分析',{group:targetGroup()})"><span class="cmd">/分析</span><strong>战局分析</strong><small>LLM 行动建议</small></button>
+            <button type="button" class="command-tile action-btn" onclick="run('inject_push','/查表',{group:targetGroup()})"><span class="cmd">/查表</span><strong>资料检索</strong><small>Wiki 与数据表</small></button>
+            <button type="button" class="command-tile action-btn" onclick="run('inject_push','/roll',{group:targetGroup()})"><span class="cmd">/roll</span><strong>随机配装</strong><small>抽取七槽配置</small></button>
+            <button type="button" class="command-tile action-btn" onclick="run('send_guide',null,{group:targetGroup()})"><span class="cmd">/帮助</span><strong>群使用说明</strong><small>发送完整指令手册</small></button>
+          </div>
+          <div class="tip-strip" id="targetHint">正在读取推送目标…</div>
+        </article>
+
+        <aside class="panel panel-pad">
+          <div class="panel-head">
+            <div><div class="section-kicker">Broadcast</div><h3>全群广播</h3><p>发送到 <code>bot.groups</code> 中的全部群，不使用左侧单选目标。</p></div>
+          </div>
+          <div class="broadcast-list">
+            <button type="button" class="action-btn" onclick="run('push_all_report')"><strong>战报</strong><span>ALL GROUPS</span></button>
+            <button type="button" class="action-btn" onclick="run('push_all_campaigns')"><strong>战线</strong><span>ALL GROUPS</span></button>
+            <button type="button" class="action-btn" onclick="run('push_all_campaign_brief')"><strong>战役简报</strong><span>ALL GROUPS</span></button>
+            <button type="button" class="action-btn" onclick="run('push_all_dss')"><strong>民主空间站</strong><span>ALL GROUPS</span></button>
+            <button type="button" class="action-btn" onclick="run('push_all_analysis')"><strong>战局分析</strong><span>ALL GROUPS</span></button>
+            <button type="button" class="action-btn" onclick="run('push_all')"><strong>使用说明</strong><span>ALL GROUPS</span></button>
+          </div>
+          <p class="panel-note">战报与分析约需 1–3 分钟；战役、DSS 与说明通常需要 10–30 秒。执行期间可继续切换页面，结果会显示在右下角。</p>
+        </aside>
+      </div>
+    </section>
+
+    <section class="view" id="view-tools">
+      <div class="tool-grid">
+        <article class="panel tool-card">
+          <h3><span class="tool-index">01</span>星球情报</h3>
+          <p>查询抵抗度、行动变量与目标，把结果推送到当前群。</p>
+          <label class="field-label" for="planet">星球名称 / ID</label>
+          <input type="text" id="planet" placeholder="如：奥密克戎 或 OMICRON">
+          <div class="button-row"><button type="button" class="btn blue action-btn grow" onclick="run('planet',document.getElementById('planet').value,{group:targetGroup()})">查询并推送</button></div>
+        </article>
+        <article class="panel tool-card">
+          <h3><span class="tool-index">02</span>变种扫描</h3>
+          <p>扫描当前战役星球，列出存在指定变种的全部目标。</p>
+          <label class="field-label" for="variant">变种名称</label>
+          <input type="text" id="variant" placeholder="如：孢裂变种 / 喷气旅">
+          <div class="button-row"><button type="button" class="btn blue action-btn grow" onclick="run('variant',document.getElementById('variant').value,{group:targetGroup()})">扫描并推送</button></div>
+        </article>
+        <article class="panel tool-card">
+          <h3><span class="tool-index">03</span>自定义消息</h3>
+          <p>向当前群发送一段纯文本通知或临时协作信息。</p>
+          <label class="field-label" for="custom">消息内容</label>
+          <textarea id="custom" placeholder="输入要推送的内容…"></textarea>
+          <div class="button-row"><button type="button" class="btn primary action-btn grow" onclick="run('custom',document.getElementById('custom').value,{group:targetGroup()})">推送到当前群</button></div>
+        </article>
+        <article class="panel tool-card">
+          <h3><span class="tool-index">04</span>直推战报</h3>
+          <p>使用控制台战报管线生成文字战况并直接发送。</p>
+          <p class="hint">适合不需要先注入指令的运维发送。生成通常需要 30–60 秒。</p>
+          <div class="button-row"><button type="button" class="btn action-btn" onclick="run('report',null,{group:targetGroup()})">生成并推送</button></div>
+        </article>
+        <article class="panel tool-card">
+          <h3><span class="tool-index">05</span>随机配装</h3>
+          <p>按指令评估或纯随机模式抽取，并推送给当前群。</p>
+          <p class="hint">评估模式沿用机器人当前配装池，纯随机模式不附带评估结论。</p>
+          <div class="button-row">
+            <button type="button" class="btn blue action-btn" onclick="run('roll',null,{group:targetGroup()})">评估模式</button>
+            <button type="button" class="btn quiet action-btn" onclick="run('roll',null,{group:targetGroup(),mode:'pure'})">纯随机</button>
+          </div>
+        </article>
+        <article class="panel tool-card">
+          <h3><span class="tool-index">06</span>当前配置</h3>
+          <p>查看控制台正在使用的默认群与推送群列表。</p>
+          <p class="hint">默认推送群：<strong class="js-default-group">{GROUP}</strong></p>
+          <div class="button-row"><button type="button" class="btn quiet action-btn" onclick="run('group_list')">查看配置详情</button></div>
+        </article>
+      </div>
+
+      <article class="panel lab-panel">
+        <div class="panel-head">
+          <div><div class="section-kicker">Response Lab</div><h2>机器人响应测试</h2><p>模拟当前群成员发送指令；“仅测试”不写入群聊，“测试并推送”会把回复转发到当前群。</p></div>
+        </div>
+        <div class="command-input-row">
+          <label for="inject" class="field-label" style="margin:0"><span style="display:block;margin-bottom:6px">测试指令</span><input type="text" id="inject" value="/帮助" placeholder="/战报  /帮助  /星球 X-45  /roll"></label>
+          <div class="button-row" style="margin:0;align-self:end">
+            <button type="button" class="btn blue action-btn" onclick="run('inject',document.getElementById('inject').value,{group:targetGroup()})">仅测试</button>
+            <button type="button" class="btn primary action-btn" onclick="run('inject_push',document.getElementById('inject').value,{group:targetGroup()})">测试并推送</button>
+          </div>
+        </div>
+        <div class="shortcut-row">
+          <button type="button" class="shortcut" onclick="setInject('/查表')">/查表</button>
+          <button type="button" class="shortcut" onclick="setInject('/查表 星区 巴纳德')">星区查询</button>
+          <button type="button" class="shortcut" onclick="setInject('/查表 孢裂变种')">参数查询</button>
+          <button type="button" class="shortcut" onclick="setInject('/dss')">/dss</button>
+          <button type="button" class="shortcut" onclick="setInject('/战役')">/战役</button>
+          <button type="button" class="shortcut" onclick="setInject('/分析')">/分析</button>
+          <button type="button" class="shortcut" onclick="setInject('/帮助')">/帮助</button>
+        </div>
+      </article>
+    </section>
+
+    <section class="view" id="view-system">
+      <div class="system-layout">
+        <article class="panel panel-pad group-card">
+          <div class="section-kicker">Destinations</div>
+          <div class="panel-head"><div><h2>推送群组</h2><p>维护本项目 <code>bot.groups</code>，作为指令守卫范围与推送目标。</p></div></div>
+          <div class="group-count"><strong id="groupCount">—</strong><span>个已配置推送群</span></div>
+          <div class="button-row">
+            <button type="button" class="btn primary grow" onclick="openGroupDialog()">打开群组管理</button>
+            <button type="button" class="btn quiet action-btn" onclick="run('group_list')">查看详情</button>
+          </div>
+          <div class="notice"><strong>两个白名单不要混淆。</strong><br>本页只修改项目 <code>config.json</code> 的 <code>bot.groups</code>。AstrBot 框架的入群白名单仍在 AstrBot WebUI → 配置 → 访问控制中维护。</div>
+        </article>
+
+        <article class="panel panel-pad">
+          <div class="section-kicker">Runtime</div>
+          <div class="panel-head"><div><h2>运行与维护</h2><p>低频运维集中在这里；常规发送无需重启任何服务。</p></div></div>
+          <div class="runtime-grid">
+            <button type="button" class="runtime-action action-btn" onclick="run('status')"><span class="number">01</span><span><strong>检查服务状态</strong><small>端口与连接概览</small></span></button>
+            <button type="button" class="runtime-action action-btn" onclick="run('boot_all')"><span class="number">02</span><span><strong>启动全部服务</strong><small>AstrBot 与协议端</small></span></button>
+            <button type="button" class="runtime-action action-btn" onclick="run('open_webui')"><span class="number">03</span><span><strong>打开协议端 WebUI</strong><small>SnowLuma 管理</small></span></button>
+            <button type="button" class="runtime-action action-btn" onclick="run('restart_webui')"><span class="number">04</span><span><strong>重启控制台</strong><small>修复页面服务卡死</small></span></button>
+            <button type="button" class="runtime-action action-btn" onclick="run('restart_snowluma')"><span class="number">05</span><span><strong>重启 SnowLuma</strong><small>QQ 掉线后重新注入</small></span></button>
+            <button type="button" class="runtime-action action-btn" onclick="run('restart_astrbot')"><span class="number">06</span><span><strong>重启 AstrBot</strong><small>仅在排障时使用</small></span></button>
+          </div>
+          <div class="notice"><strong>修改群组不需要重启。</strong> 指令守卫会在每条事件到达时重新读取群列表；重启操作仅用于服务故障或更新后的维护。</div>
+        </article>
+      </div>
+    </section>
+
+    <section class="view" id="view-logs">
+      <article class="panel logs-panel">
+        <div class="logs-head">
+          <div><div class="section-kicker">Command Activity</div><h2>指令执行流水</h2><p>最近 200 条事件 · 进入本页时每 3 秒刷新</p></div>
+          <span class="live-chip"><i></i>LIVE</span>
+        </div>
+        <div class="log-tools">
+          <button type="button" class="filter-btn active" data-filter="all" onclick="setLogFilter('all')">全部</button>
+          <button type="button" class="filter-btn" data-filter="blocked" onclick="setLogFilter('blocked')">已拦截</button>
+          <button type="button" class="filter-btn" data-filter="matched" onclick="setLogFilter('matched')">处理中</button>
+          <button type="button" class="filter-btn" data-filter="done" onclick="setLogFilter('done')">完成</button>
+          <button type="button" class="filter-btn" data-filter="failed" onclick="setLogFilter('failed')">失败</button>
+          <label class="log-search" for="logSearch"><input type="text" id="logSearch" placeholder="搜索指令、群号或昵称" oninput="renderLogs()"></label>
+        </div>
+        <div class="log-table-wrap">
+          <table class="log-table">
+            <thead><tr><th>时间</th><th>群</th><th>用户</th><th>指令</th><th>状态</th><th>插件</th><th>耗时</th><th></th></tr></thead>
+            <tbody id="logBody"><tr><td colspan="8" class="empty-state">加载中…</td></tr></tbody>
+          </table>
+        </div>
+      </article>
+    </section>
+  </main>
+</div>
+
+<aside class="output" id="output" aria-live="polite">
+  <div class="output-head"><span class="head" id="output-head">执行结果</span><button type="button" class="mini" onclick="copyOutput()">复制</button><button type="button" class="mini" onclick="closeOutput()">关闭</button></div>
+  <div class="output-body" id="output-body"></div>
+</aside>
+
+<div class="modal" id="groupModal" role="dialog" aria-modal="true" aria-labelledby="groupModalTitle">
+  <div class="modal-box">
+    <div class="modal-head">
+      <div><div class="section-kicker">Destinations</div><h3 id="groupModalTitle">推送群组管理</h3><p>修改后立即生效，并在写入前自动备份。</p></div>
+      <button type="button" class="modal-close" aria-label="关闭" onclick="closeGroupDialog()">×</button>
+    </div>
+    <div class="modal-content">
+      <div class="grp-src" id="groupSrc">加载中…</div>
+      <div class="grp-migrate" id="groupMigrate" style="display:none"><div id="groupMigrateText"></div><button type="button" class="btn small action-btn" onclick="groupMigrate()">导入旧名单</button></div>
+      <div class="grp-list" id="groupChips"></div>
+      <div class="grp-row">
+        <input type="text" id="groupInput" placeholder="输入 5–12 位群号" aria-label="群号">
+        <button type="button" class="btn primary action-btn" onclick="groupAct('group_add')">添加</button>
+      </div>
+      <div class="grp-row">
+        <button type="button" class="btn quiet action-btn" onclick="groupAct('group_default')">设为默认群</button>
+        <button type="button" class="btn danger action-btn" onclick="groupAct('group_remove')">移除输入群</button>
+        <button type="button" class="btn quiet action-btn" onclick="groupRefresh()">刷新</button>
+      </div>
+      <div class="grp-status" id="groupStatus"></div>
+      <p class="hint">这里只修改本项目 <code>config.json</code> 的 <code>bot.groups</code>。框架入群白名单请在 AstrBot WebUI → 配置 → 访问控制 → 白名单 ID 列表中设置。</p>
+    </div>
+  </div>
+</div>
+
+<script>
+let busy = false;
+let activeView = 'send';
+const viewCopy = {
+  send: ['DIRECT DISPATCH', '调度台', '选择目标群，快速发送战况与协作工具。'],
+  tools: ['CONTENT LAB', '内容工具', '查询、生成与响应测试集中在独立工作区。'],
+  system: ['SYSTEM', '群组与运行', '管理推送目标与低频运行维护。'],
+  logs: ['ACTIVITY', '执行日志', '查看指令接收、处理与发送结果。'],
+};
+
+function setStatus(text, state='ok') {
+  document.getElementById('status').textContent = text;
+  document.getElementById('statusBox').dataset.state = state;
+}
+
+function showView(name) {
+  if (!viewCopy[name]) name = 'send';
+  activeView = name;
+  document.querySelectorAll('.view').forEach(el => el.classList.toggle('active', el.id === 'view-' + name));
+  document.querySelectorAll('.nav button[data-view]').forEach(el => el.classList.toggle('active', el.dataset.view === name));
+  document.getElementById('viewKicker').textContent = viewCopy[name][0];
+  document.getElementById('viewTitle').textContent = viewCopy[name][1];
+  document.getElementById('viewSubtitle').textContent = viewCopy[name][2];
+  if (name === 'logs') refreshLogs();
+  try { history.replaceState(null, '', '#' + name); } catch (_) {}
+}
+
+function targetGroup() {
+  const el = document.getElementById('targetGroup');
+  return el ? (el.value || '') : '';
+}
+
+function setInject(command) {
+  const input = document.getElementById('inject');
+  if (input) { input.value = command; input.focus(); }
+}
+
+function closeOutput() {
+  document.getElementById('output').classList.remove('show');
+}
+
+async function copyOutput() {
+  const text = document.getElementById('output-body').textContent || '';
+  if (!text) return;
+  try { await navigator.clipboard.writeText(text); setStatus('结果已复制', 'ok'); }
+  catch (_) { setStatus('复制失败', 'error'); }
+}
+
+async function run(action, value, extra) {
+  if (busy) return;
+  const body = { action };
+  if (value !== undefined) body.value = value;
+  if (extra && typeof extra === 'object') Object.assign(body, extra);
+  const out = document.getElementById('output');
+  const head = document.getElementById('output-head');
+  const outputBody = document.getElementById('output-body');
+  out.classList.add('show');
+  head.textContent = '执行中…';
+  outputBody.textContent = '请求已提交，正在等待结果。长任务可能需要 10–60 秒。';
+  busy = true;
+  setStatus('处理中', 'busy');
+  const btns = document.querySelectorAll('.action-btn');
+  btns.forEach(x => x.disabled = true);
+  try {
+    const resp = await fetch('/api/action', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-HD2-CSRF': '{CSRF_TOKEN}' },
+      body: JSON.stringify(body),
+    });
+    const data = await resp.json();
+    const sendTitles = { acknowledged: '平台已确认', unknown: '发送结果不明',
+                         failed: '发送失败', partial: '各群结果见明细' };
+    head.textContent = sendTitles[data.status] || (data.ok ? '执行完成' : '执行失败');
+    outputBody.textContent = data.output || '(无输出)';
+  } catch (e) {
+    head.textContent = '网络错误';
+    outputBody.textContent = String(e);
+  } finally {
+    busy = false;
+    setStatus('服务就绪', 'ok');
+    btns.forEach(x => x.disabled = false);
+  }
+}
+
+let allLogs = [], logFilter = 'all';
+async function loadGroups() {
+  try {
+    const r = await fetch('/api/groups');
+    const d = await r.json();
+    const sel = document.getElementById('targetGroup');
+    if (!sel) return;
+    const list = (d.groups || []).map(String);
+    const fallback = d.default == null ? '' : String(d.default);
+    sel.replaceChildren(...list.map(g => new Option('群 ' + g + (g === fallback ? ' · 默认' : ''), g)));
+    if (!list.length) sel.innerHTML = '<option value="">未配置推送群</option>';
+    else if (list.includes(fallback)) sel.value = fallback;
+    document.querySelectorAll('.js-default-group').forEach(el => { el.textContent = fallback || '未配置'; });
+    const count = document.getElementById('groupCount');
+    if (count) count.textContent = String(list.length);
+    updateTargetHint();
+  } catch (_) {
+    const hint = document.getElementById('targetHint');
+    if (hint) hint.textContent = '无法读取推送群列表，请检查控制台服务。';
+  }
+}
+
+function updateTargetHint() {
+  const g = targetGroup();
+  const badge = document.getElementById('targetBadge');
+  const hint = document.getElementById('targetHint');
+  if (badge) badge.textContent = g ? '群 ' + g : '未配置';
+  if (hint) hint.innerHTML = g
+    ? '当前目标：<b>群 ' + escapeHtml(g) + '</b>。这里的所有发送按钮都会使用该群。'
+    : '尚未选择推送群，请先在左侧选择或在群组管理中完成配置。';
+}
+
+async function refreshLogs() {
+  if (activeView !== 'logs') return;
+  try {
+    const r = await fetch('/api/logs');
+    const d = await r.json();
+    if (d.logs) { allLogs = d.logs; renderLogs(); }
+  } catch (_) {}
+}
+
+function statusBadge(stage) {
+  const m = {generated:['已生成（未确认收发）','#52d3a0'], degraded:['降级输出','#f5c518'], submitted:['已提交发送','#f5c518'], acknowledged:['平台已确认','#52d3a0'], unknown:['发送结果不明','#f5c518'],received:['已接收','#5ba3d0'], blocked:['已拦截','#f47777'], matched:['处理中','#f5c518'], done:['完成','#52d3a0'], failed:['失败','#f47777'], ignored:['忽略','#929cab']};
+  const [t,c] = m[stage] || [stage,'#929cab'];
+  return `<span style="color:${c};font-weight:600">${escapeHtml(t)}</span>`;
+}
+function escapeHtml(value) {
+  return String(value ?? '').replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+}
+function logDetail(l) {
+  const s = [];
+  if (l.request_id) s.push('请求：'+l.request_id);
+  if (l.platform) s.push('平台：'+l.platform);
+  if (l.source_time) s.push('数据时间：'+l.source_time+(l.stale?'（陈旧）':''));
+  if (l.source) s.push('来源：'+l.source);
+  if (l.data_version) s.push('数据版本：'+l.data_version);
+  if (l.output_mode) s.push('输出：'+l.output_mode);
+  if (['generated','degraded','acknowledged','unknown','submitted'].includes(l.stage)) s.push(l.detail||'');
+  if (l.stage==='blocked') s.push(`白名单拦截：${l.detail||''}`);
+  if (l.stage==='matched') s.push(`命中插件 ${l.plugin}，开始执行`);
+  if (l.stage==='done') s.push(`执行完成${l.cost!=null?'（'+l.cost+'s）':''}${l.detail?'：'+l.detail:''}`);
+  if (l.stage==='failed') s.push(`执行失败：${l.detail||''}`);
+  if (l.stage==='received') s.push(`已接收消息${l.wake?'（唤醒）':''}`);
+  return s.join('\n');
+}
+function renderLogs() {
+  const q = (document.getElementById('logSearch')?.value||'').toLowerCase();
+  const rows = allLogs.filter(l => (logFilter==='all' || l.stage===logFilter) && (!q || (l.text||'').toLowerCase().includes(q) || String(l.group||'').includes(q) || (l.name||'').toLowerCase().includes(q)));
+  const body = document.getElementById('logBody');
+  if (!body) return;
+  if (!rows.length) { body.innerHTML = '<tr><td colspan="8" class="empty-state">暂无记录</td></tr>'; return; }
+  body.innerHTML = rows.map(l => `<tr>
+    <td>${escapeHtml(l.time||'')}</td><td>${escapeHtml(l.group||'-')}</td><td>${escapeHtml(l.name||l.user||'-')}</td>
+    <td title="${escapeHtml(l.text||'')}">${escapeHtml((l.text||'').slice(0,24))}</td>
+    <td>${statusBadge(l.stage)}</td><td>${escapeHtml(l.plugin||'-')}</td><td>${escapeHtml(l.cost!=null?l.cost+'s':'')}</td>
+    <td><button class="mini" onclick="toggleLogDetail(this,'${Number(l.ts)||0}')">查看</button></td></tr>
+    <tr id="d-${Number(l.ts)||0}" class="detail-row" style="display:none"><td colspan="8" class="log-detail-cell">${escapeHtml(logDetail(l))}</td></tr>`).join('');
+}
+function toggleLogDetail(btn, ts) {
+  const el=document.getElementById('d-'+ts);
+  if (!el) return;
+  const on=el.style.display==='none';
+  el.style.display=on?'':'none';
+  btn.textContent=on?'收起':'查看';
+}
+function setLogFilter(f) {
+  logFilter=f;
+  document.querySelectorAll('.filter-btn').forEach(el => el.classList.toggle('active', el.dataset.filter === f));
+  renderLogs();
+}
+setInterval(refreshLogs, 3000);
+
+async function callApi(action, value) {
+  const body = { action };
+  if (value !== undefined) body.value = value;
+  const r = await fetch('/api/action', {
+    method: 'POST', headers: { 'Content-Type': 'application/json', 'X-HD2-CSRF': '{CSRF_TOKEN}' }, body: JSON.stringify(body),
+  });
+  return await r.json();
+}
+function gsSet(text) {
+  const el = document.getElementById('groupStatus');
+  el.classList.add('show');
+  el.textContent = text;
+}
+function openGroupDialog() {
+  document.getElementById('groupModal').classList.add('show');
+  document.getElementById('groupStatus').classList.remove('show');
+  groupRefresh();
+}
+function closeGroupDialog() { document.getElementById('groupModal').classList.remove('show'); }
+async function groupRefresh() {
+  const src = document.getElementById('groupSrc'), chips = document.getElementById('groupChips');
+  const mg = document.getElementById('groupMigrate'), mgText = document.getElementById('groupMigrateText');
+  src.textContent = '读取中…'; chips.innerHTML = ''; mg.style.display = 'none';
+  try {
+    const d = await callApi('group_list');
+    const info = JSON.parse(d.output);
+    const groups = (info.groups || info.push_groups || []).map(String);
+    src.innerHTML = '<b>' + escapeHtml(info.source_kind || 'bot.groups') + '</b>'
+      + '<br>推送配置：<code>' + escapeHtml(info.config_active || '-') + '</code>'
+      + ((info.config_local && info.config_local !== info.config_active) ? '<br>同目录副本：<code>' + escapeHtml(info.config_local) + '</code>' : '')
+      + '<br>推送群列表（' + groups.length + ' 个）　默认推送群：<b>' + escapeHtml(info.default_group || '-') + '</b>';
+    chips.innerHTML = groups.length
+      ? groups.map(g => `<span class="grp-chip ${String(g)===String(info.default_group)?'default':''}"><b>${escapeHtml(g)}</b>${String(g)===String(info.default_group)?'默认':''}<span title="移除此群" data-group="${escapeHtml(g)}" onclick="groupAct('group_remove',this.dataset.group)">×</span></span>`).join('')
+      : '<span class="hint">推送群列表为空。添加群后才会启用对应推送。</span>';
+    const leg = info.legacy || {};
+    if (leg.exists) {
+      const pending = (leg.pending || []).map(String);
+      let t = '检测到旧版 <code>platform_whitelist.json</code>。AstrBot 4.29.3 起框架已不读取它。';
+      if (leg.error) t += ' 读取失败：' + escapeHtml(leg.error);
+      else if (!leg.adapter) t += ' 请先配置 <code>bot.platform_id</code> 才能导入。';
+      else t += ' 当前平台旧名单 ' + (leg.groups || []).length + ' 个' + (pending.length ? '，其中 ' + pending.length + ' 个尚未加入本项目列表。' : '，已全部在本项目中。');
+      mgText.innerHTML = t;
+      mg.querySelector('button').style.display = (leg.adapter && !leg.error && pending.length) ? '' : 'none';
+      mg.style.display = 'flex';
+    }
+  } catch (e) {
+    src.textContent = '读取失败：' + e;
+  }
+}
+async function groupMigrate() {
+  if (!confirm('把旧版 platform_whitelist.json 中当前平台的群号并入本项目 bot.groups？\n旧文件保持原样，框架已不再读取它。')) return;
+  gsSet('正在导入旧名单…');
+  const btns = document.querySelectorAll('.modal-box .action-btn');
+  btns.forEach(b => b.disabled = true);
+  try {
+    const d = await callApi('group_migrate');
+    gsSet((d.ok ? '' : '出错\n') + (d.output || '(无输出)'));
+  } catch (e) {
+    gsSet('网络错误：' + e);
+  } finally {
+    btns.forEach(b => b.disabled = false);
+    groupRefresh();
+    loadGroups();
+  }
+}
+async function groupAct(action, preset) {
+  const input = document.getElementById('groupInput');
+  const gid = (preset !== undefined && preset !== null) ? String(preset) : (input.value || '').trim();
+  if (!gid) { gsSet('请先填写群号'); return; }
+  if (action === 'group_remove' && !confirm('确认从推送群列表移除群 ' + gid + '？\n只修改本项目 bot.groups，不影响 AstrBot 框架白名单。')) return;
+  gsSet('正在执行…');
+  const btns = document.querySelectorAll('.modal-box .action-btn');
+  btns.forEach(b => b.disabled = true);
+  try {
+    const d = await callApi(action, gid);
+    gsSet((d.ok ? '' : '出错\n') + (d.output || '(无输出)'));
+    input.value = '';
+  } catch (e) {
+    gsSet('网络错误：' + e);
+  } finally {
+    btns.forEach(b => b.disabled = false);
+    groupRefresh();
+    if (action !== 'group_list') loadGroups();
+  }
+}
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') { closeGroupDialog(); closeOutput(); }
+});
+document.getElementById('groupModal').addEventListener('click', e => {
+  if (e.target.id === 'groupModal') closeGroupDialog();
+});
+loadGroups();
+showView((location.hash || '#send').slice(1));
+</script>
+</body>
+</html>

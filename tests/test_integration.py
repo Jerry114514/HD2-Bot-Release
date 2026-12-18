@@ -2,6 +2,7 @@ import asyncio
 import importlib
 import json
 from pathlib import Path
+import re
 import subprocess
 import sys
 import tempfile
@@ -288,6 +289,29 @@ if(/<b>name|<i>msg|<u>detail|bad\(\)/.test(body.innerHTML))throw Error('unescape
             path=Path(temp,"page.html");path.write_text(web.PAGE,encoding="utf-8")
             result=subprocess.run(["node","-e",probe,str(path)],capture_output=True,text=True)
             self.assertEqual(result.returncode,0,result.stderr)
+
+    def test_console_layout_separates_tasks_and_keeps_core_controls(self):
+        page = load_console().PAGE
+        for view in ("send", "tools", "system", "logs"):
+            self.assertIn(f'id="view-{view}"', page)
+            self.assertIn(f'data-view="{view}"', page)
+        self.assertNotIn('<div class="grid">', page)
+        self.assertIn("@media (max-width: 900px)", page)
+        self.assertIn("@media (max-width: 640px)", page)
+        for action in (
+            "boot_all", "status", "restart_snowluma", "open_webui",
+            "restart_webui", "restart_astrbot", "send_guide", "push_all",
+            "push_all_report", "push_all_campaigns", "push_all_campaign_brief",
+            "push_all_dss", "push_all_analysis", "group_list", "report", "roll",
+            "planet", "variant", "custom", "inject", "inject_push",
+        ):
+            self.assertRegex(page, rf"(?:run|callApi)\(\s*['\"]{re.escape(action)}['\"]")
+        for control in (
+            "targetGroup", "targetHint", "groupModal", "groupInput", "groupChips",
+            "logBody", "logSearch", "output", "output-head", "output-body",
+        ):
+            self.assertIn(f'id="{control}"', page)
+        self.assertIn("{CSRF_TOKEN}", page)
 
     def test_real_pillow_defense_and_pagination(self):
         doc=snapshot()
