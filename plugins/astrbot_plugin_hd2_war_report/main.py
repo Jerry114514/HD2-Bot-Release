@@ -223,11 +223,13 @@ class Hd2WarReportPlugin(PluginBase):
                     chain.message(api_watch.issue_text(issue))
                 sent = await self.context.send_message(origin, chain)
                 if sent is False:
+                    self._api_state.mark_failed(origin, revision, "unavailable")
                     logger.warning(f"[HD2] API 通知目标不可用：{origin}")
                     continue
                 self._api_state.mark_delivered(origin, revision)
                 _log("api_push", plugin="war_report", target=origin, detail=revision)
             except Exception as error:
+                self._api_state.mark_failed(origin, revision, type(error).__name__)
                 logger.warning(f"[HD2] API 通知发送失败 {origin}：{type(error).__name__}")
 
     async def _poll_api_watch(self):

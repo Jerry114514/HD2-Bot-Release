@@ -132,16 +132,17 @@ class ApiPushTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp:
             plugin, origin = self.make_plugin(temp)
             current = issue("new body")
-            with patch.object(api_watch, "fetch_issue60", return_value=current), \
+            with patch.object(api_watch, "fetch_issue60", return_value=current) as fetch, \
                  patch.object(commands, "render_result", return_value=str(Path("fixture.png"))):
                 asyncio.run(plugin._poll_api_watch())
                 asyncio.run(plugin._poll_api_watch())
+            self.assertEqual(fetch.call_count, 2)
             plugin.context.send_message.assert_awaited_once()
             sent_origin, chain = plugin.context.send_message.await_args.args
             self.assertEqual(sent_origin, origin)
             self.assertEqual(chain.chain, [("image", str(Path("fixture.png")))])
 
-    def test_failed_push_is_retried_on_next_poll(self):
+    def test_failed_push_is_attempted_once_until_content_changes_again(self):
         with tempfile.TemporaryDirectory() as temp:
             plugin, origin = self.make_plugin(temp)
             plugin.context.send_message.return_value = False
@@ -150,12 +151,41 @@ class ApiPushTests(unittest.TestCase):
                  patch.object(commands, "render_result", return_value=None):
                 asyncio.run(plugin._poll_api_watch())
                 asyncio.run(plugin._poll_api_watch())
-            self.assertEqual(plugin.context.send_message.await_count, 2)
+            self.assertEqual(plugin.context.send_message.await_count, 1)
             self.assertEqual(
                 plugin.context.send_message.await_args.args[1].chain[0][0],
                 "message",
             )
-            self.assertIn(origin, plugin._api_state.pending_sessions(current["revision"]))
+            self.assertEqual(plugin._api_state.pending_sessions(current["revision"]), [])
+            saved = json.loads(Path(temp, "state.json").read_text(encoding="utf-8"))
+            self.assertEqual(saved["sessions"][origin]["delivery"], "failed")
+            self.assertEqual(saved["sessions"][origin]["last_error"], "unavailable")
+
+            later = issue("later body")
+            with patch.object(api_watch, "fetch_issue60", return_value=later), \
+                 patch.object(commands, "render_result", return_value=None):
+                asyncio.run(plugin._poll_api_watch())
+                asyncio.run(plugin._poll_api_watch())
+            self.assertEqual(plugin.context.send_message.await_count, 2)
+            self.assertEqual(plugin._api_state.pending_sessions(later["revision"]), [])
+
+    def test_raised_server_error_does_not_retry_the_same_revision(self):
+        class ServerError(Exception):
+            pass
+
+        with tempfile.TemporaryDirectory() as temp:
+            plugin, origin = self.make_plugin(temp)
+            plugin.context.send_message.side_effect = ServerError("active message denied")
+            current = issue("new body")
+            with patch.object(api_watch, "fetch_issue60", return_value=current), \
+                 patch.object(commands, "render_result", return_value=None):
+                asyncio.run(plugin._poll_api_watch())
+                asyncio.run(plugin._poll_api_watch())
+            self.assertEqual(plugin.context.send_message.await_count, 1)
+            self.assertEqual(plugin._api_state.pending_sessions(current["revision"]), [])
+            saved = json.loads(Path(temp, "state.json").read_text(encoding="utf-8"))
+            self.assertEqual(saved["sessions"][origin]["delivery"], "failed")
+            self.assertEqual(saved["sessions"][origin]["last_error"], "ServerError")
 
     def test_pending_notifications_follow_current_adapter_and_group_configuration(self):
         with tempfile.TemporaryDirectory() as temp:
@@ -178,7 +208,7 @@ class ApiPushTests(unittest.TestCase):
             self.assertEqual(recipients, {private, group_session})
             self.assertCountEqual(plugin._api_state.pending_sessions(current["revision"]), [legacy_group, other])
 
-    def test_restart_keeps_failed_delivery_pending_despite_old_command_in_log(self):
+    def test_restart_keeps_failed_attempt_settled_but_new_content_pushes_once(self):
         with tempfile.TemporaryDirectory() as temp:
             plugin, origin = self.make_plugin(temp)
             current = issue("new body")
@@ -195,13 +225,21 @@ class ApiPushTests(unittest.TestCase):
                 )), encoding="utf-8")
                 with patch.object(war, "LOG_FILE", str(log)), patch.object(war.data, "setting", return_value=False):
                     asyncio.run(restored.initialize())
-                self.assertEqual(restored._api_state.pending_sessions(current["revision"]), [origin])
+                self.assertEqual(restored._api_state.pending_sessions(current["revision"]), [])
                 plugin.context.send_message.reset_mock()
                 plugin.context.send_message.return_value = True
                 asyncio.run(restored._poll_api_watch())
                 asyncio.run(restored._poll_api_watch())
-                plugin.context.send_message.assert_awaited_once()
+                plugin.context.send_message.assert_not_awaited()
                 self.assertEqual(restored._api_state.pending_sessions(current["revision"]), [])
+
+                later = issue("later body")
+                with patch.object(api_watch, "fetch_issue60", return_value=later), \
+                     patch.object(commands, "render_result", return_value=None):
+                    asyncio.run(restored._poll_api_watch())
+                    asyncio.run(restored._poll_api_watch())
+                plugin.context.send_message.assert_awaited_once()
+                self.assertEqual(restored._api_state.pending_sessions(later["revision"]), [])
 
     def test_first_poll_establishes_baseline_without_historical_spam(self):
         with tempfile.TemporaryDirectory() as temp:

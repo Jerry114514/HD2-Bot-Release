@@ -23,6 +23,10 @@
 
 > 完整版本记录见 [CHANGELOG.md](CHANGELOG.md)。
 
+- **v1.0.28** `/api` 仍每 60 秒检测 GitHub Issue #60，但同一内容版本每个会话只尝试发送一次，不再因发送失败每分钟重复。
+- **v1.0.28** 官方 QQ 主动消息返回 `ServerError`、目标不可用或其它发送异常时会持久化失败类型，并在重启后保持该版本已处理。
+- **v1.0.28** 内容 revision 再次变化时会重新尝试推送；持续无变化时只巡检，不重复抓图或发送。
+- **v1.0.28** common 1.6.5 / war_report 1.6.5。
 - **v1.0.27** `/战报` 优先使用真正含中文的 `translated_rich`，保留机翻新闻的黄色重点词与蓝色标题，不再退回英文原文。
 - **v1.0.27** 中文来源统一为 `translated_rich` → 官中 `official_message` → 旧 `translated`；只有全部中文候选缺失才回退英文，保持旧数据中文兼容。
 - **v1.0.27** 重要指令、独立指令与最新要闻采用同一本地化契约；空值或仅含英文的假 `translated_rich` 会被跳过。
@@ -164,7 +168,7 @@ python -m playwright install chromium
 
 AstrBot 会从 `event.message_str` 移除唤醒前缀；插件统一使用原始消息文本识别 `/` 指令，无需删除框架的 `/` 唤醒设置。普通消息即使通过 @ 或私聊唤醒，也不会被补成指令；`bot.allow_chat=true` 时，普通消息会交给 AstrBot LLM 并启用 Wiki 事实层。
 
-`/api` 默认每 60 秒检查主仓 Issue #60；调用过 `/api` 的会话会自动订阅，只有规范化后的内容变化才推送。可用 `data.api_watch_enable` 关闭，`data.api_watch_interval` 调整间隔但最低为 60 秒。
+`/api` 默认每 60 秒检查主仓 Issue #60；调用过 `/api` 的会话会自动订阅，只有规范化后的内容变化才推送。同一内容版本每个会话只尝试发送一次，失败记录不会每分钟重试；下一次内容变化才重新发送。可用 `data.api_watch_enable` 关闭，`data.api_watch_interval` 调整间隔但最低为 60 秒。
 
 将 `HD2_PROJECT_DIR` 指向仓库绝对路径，并让 AstrBot 桌面进程继承它。部署/更新前先预览：
 

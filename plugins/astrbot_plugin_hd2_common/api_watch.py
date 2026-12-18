@@ -121,7 +121,12 @@ def fetch_issue60(force=False, ttl=DEFAULT_CACHE_SECONDS, timeout=20):
 
 
 class ApiWatchState:
-    """Persist subscribers and one delivered revision per chat session."""
+    """Persist subscribers and one handled revision per chat session.
+
+    A handled revision may have been delivered or attempted unsuccessfully.  Either
+    outcome stops the same content revision from being retried on every poll; the
+    next real content revision opens a fresh attempt.
+    """
 
     def __init__(self, path):
         self.path = Path(path)
@@ -268,13 +273,26 @@ class ApiWatchState:
             return adapter, group, row.get("platform_name")
 
     def mark_delivered(self, origin, revision):
+        self._mark_attempt(origin, revision, "sent", "")
+
+    def mark_failed(self, origin, revision, outcome):
+        self._mark_attempt(origin, revision, "failed", str(outcome or "error")[:80])
+
+    def _mark_attempt(self, origin, revision, status, outcome):
         origin = str(origin or "").strip()
         with self._lock:
             row = (self._state.get("sessions") or {}).get(origin)
             if row is None:
                 return
+            timestamp = time.strftime("%Y-%m-%dT%H:%M:%S%z")
             row["revision"] = str(revision or "")
-            row["updated_at"] = time.strftime("%Y-%m-%dT%H:%M:%S%z")
+            row["updated_at"] = timestamp
+            row["delivery"] = status
+            row["last_attempt_at"] = timestamp
+            if outcome:
+                row["last_error"] = outcome
+            else:
+                row.pop("last_error", None)
             self._save()
 
     def subscribers(self):
