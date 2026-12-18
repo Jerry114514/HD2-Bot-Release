@@ -14,10 +14,37 @@ from unittest.mock import patch
 from test_core import ROOT, load_console
 import hd2_config as cfg
 import sync_plugins
-from scripts import check, instance, onebot_send_msg
+from scripts import check, instance, launch, onebot_send_msg
 
 
 class DeploymentTests(unittest.TestCase):
+    def test_snowluma_start_prefers_its_bundled_node_runtime(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            node = root / ("node.exe" if os.name == "nt" else "node")
+            entry = root / "index.mjs"
+            launcher = root / ("launcher.bat" if os.name == "nt" else "launcher.sh")
+            for path in (node, entry, launcher):
+                path.write_text("fixture", encoding="utf-8")
+
+            def setting(section, key, default=None):
+                if (section, key) == ("snowluma", "dir"):
+                    return str(root)
+                if (section, key) == ("snowluma", "qq_exe"):
+                    return ""
+                return default
+
+            with patch.object(launch, "_g", side_effect=setting), \
+                 patch.object(launch.instance, "platform", return_value="napcat"), \
+                 patch.object(launch, "port_listen", return_value=False), \
+                 patch.object(launch, "wait_port", return_value=True), \
+                 patch.object(launch.subprocess, "Popen") as popen:
+                result = launch.start_snowluma()
+
+            self.assertIn("SnowLuma 已启动", result)
+            command = popen.call_args.args[0]
+            self.assertEqual(command, [str(node), str(entry)])
+
     def test_market_config_survives_replacement_and_preserves_overrides(self):
         with tempfile.TemporaryDirectory() as directory:
             data = Path(directory) / "data"

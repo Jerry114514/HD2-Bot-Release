@@ -109,7 +109,16 @@ def start_snowluma() -> str:
     else:
         extra["start_new_session"] = True
     try:
-        subprocess.Popen([launcher], cwd=sdir, env=dict(os.environ, HD2_PROJECT_DIR=_ROOT), **extra)
+        # SnowLuma ships its own Node runtime.  The launcher script calls bare
+        # ``node`` and can therefore fail on machines whose PATH points at an
+        # older Node version.  Prefer the bundled executable when both runtime
+        # entry points are present.
+        bundled_node = os.path.join(sdir, "node.exe" if os.name == "nt" else "node")
+        entry = os.path.join(sdir, "index.mjs")
+        command = ([bundled_node, entry]
+                   if os.path.isfile(bundled_node) and os.path.isfile(entry)
+                   else [launcher])
+        subprocess.Popen(command, cwd=sdir, env=dict(os.environ, HD2_PROJECT_DIR=_ROOT), **extra)
     except Exception as e:
         return f"❌ 启动 SnowLuma 失败: {e}"
     if wait_port(instance.port("napcat"), 60):
