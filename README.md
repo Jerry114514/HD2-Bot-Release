@@ -23,6 +23,10 @@
 
 > 完整版本记录见 [CHANGELOG.md](CHANGELOG.md)。
 
+- **v1.0.31** 新增[《SnowLuma 零基础配置指南》](docs/SnowLuma零基础配置指南.md)，用非技术语言解释 QQ 登录、SnowLuma、AstrBot、token、反向连接与两层白名单。
+- **v1.0.31** 手册按真实故障整理了 Node 版本、HTTP `string` / 反向 WS `array`、旧账号占用端口、token 串号与 `ApiNotAvailable` 的逐项排查方法。
+- **v1.0.31** 纠正响应测试提示：控制台“仅测试”仍可能触发机器人向目标群回复，只能用于明确获准的测试群，绝不能测试未授权群。
+- **v1.0.31** 纯文档与提示文案更新，子插件版本保持不变。
 - **v1.0.30** 修复“启动/重启 SnowLuma”在系统 PATH 只有旧版 Node 时静默退出的问题；优先使用 SnowLuma 安装目录自带的 `node.exe` 启动 `index.mjs`。
 - **v1.0.30** 没有自带运行时的旧安装继续回退原 `launcher.bat` / `launcher.sh`，保持跨平台兼容。
 - **v1.0.30** 增加启动器回归测试，锁定自带 Node 与入口文件的调用顺序；子插件版本保持不变。
@@ -134,6 +138,7 @@ Bot只提供整套七槽抽取，不提供单件替换、锁定或手动选装�
 主流程面向 Windows + AstrBot 桌面版；Linux 使用**同一个插件包**（字体解析、`start.sh` 启动链路与进程管理已跨平台化，CI 也在 Linux 上跑离线检查）。
 
 > **完整部署手册**：[docs/部署指南.md](docs/部署指南.md) —— 覆盖插件市场安装、仓库部署、官方 QQ 机器人（群 OpenID 白名单）、SnowLuma、Linux/Docker、一键启动器、Web 控制台、验证清单与故障排查。
+> **第一次配置 SnowLuma**：先读[《SnowLuma 零基础配置指南》](docs/SnowLuma零基础配置指南.md)，再按手册操作。
 
 > **Linux 用户**：装本包即可，无需切换分支（原 `Linux-Branch` 已合入 main）。系统装有任一中文 CJK 字体（wqy-microhei、Noto Sans CJK、思源黑体等）时自动选用，也可用 `HD2_FONT` / `HD2_FONT_BOLD` 指定字体文件；启动、Docker 接入与常见问题见 [docs/Linux部署指南.md](docs/Linux部署指南.md)。
 

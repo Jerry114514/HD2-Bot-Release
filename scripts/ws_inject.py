@@ -1,10 +1,13 @@
 # -*- coding: utf-8 -*-
-"""伪装群成员消息注入测试：直接连 AstrBot OneBot WS(6199)，模拟群成员发指令，打印机器人回复。
+"""伪装群成员消息注入测试：直接连 AstrBot OneBot WS(6199)，模拟群成员发指令并打印机器人回复。
+
+注意：脚本本身不会再次转发回复，但注入的指令仍会走 AstrBot 正常回复链路，机器人可能把结果发到该群。
+只能在明确同意接收测试消息的群中使用；不要对未授权群、生产群或只读群做测试。
 
 用法：
   python ws_inject.py "指令文本" [群号]
   示例：
-    python ws_inject.py "战报"                # 触发战况速报
+    python ws_inject.py "战报"                # 仅在获准测试群中验证
     python ws_inject.py "查表"                # 触发 /查表
     python ws_inject.py "查表 孢裂变种"
     python ws_inject.py "查表 星区 巴纳德"
@@ -13,7 +16,7 @@
 - 协议端（SnowLuma/NapCat）reportSelfMessage=false，主号自己发的群消息不会上报 AstrBot → 无法用推送测试响应
 - 本脚本伪装成一个 WS 客户端连接 AstrBot 的 6199 反向 WS 服务端（协议端同款角色）
 - 注入一条群消息事件（user_id 用假成员号，避免被 self 过滤拦截）
-- AstrBot 处理后会通过 WS 下发 API 调用（send_group_msg），打印出来即机器人回复
+- AstrBot 处理后会通过 WS 下发 API 调用（send_group_msg）；脚本会打印并回应它，但机器人可能同时真实发到该群
 """
 import json, sys, io, time, random, os
 import websocket
