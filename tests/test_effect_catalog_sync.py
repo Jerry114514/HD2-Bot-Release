@@ -24,7 +24,7 @@ class EffectCatalogSyncTest(unittest.TestCase):
         )["effects"]
 
     def test_name_mapping_contains_reference_corrections(self):
-        self.assertEqual(len(self.names), 237)
+        self.assertEqual(len(self.names), 254)
         expected = {
             "12": "额外奖励",
             "71": "情报包裹遭泄露",
@@ -56,6 +56,41 @@ class EffectCatalogSyncTest(unittest.TestCase):
                     (effect_id, english, chinese),
                 )
                 self.assertNotIn(chinese, {"装备试验", "武器试验"})
+
+    def test_discord_history_and_fresh_unpack_updates_are_synchronized(self):
+        for effect_id in ("1129", "1145", "1152", "1154", "1426", "1427", "1428", "1437", "1438"):
+            self.assertEqual(self.names[effect_id], "武器试验")
+            self.assertEqual(
+                self.details[effect_id]["name"],
+                "WEAPONS EXPERIMENTATION",
+            )
+
+        resolved = {
+            "1129": "轨道激光炮战略配备可供所有绝地潜兵使用。",
+            "1178": "FX-12 防护罩生成中继器战略配备可供所有绝地潜兵使用。",
+            "1189": "“阴霾”云作用强度：+85%。",
+            "1210": "绝地喷射舱空间优化强化资源在全部任务中自动激活。",
+            "1289": "轨道炮攻击战略配备的冷却时间缩短120秒。",
+            "1384": "EXO-51“伐木者”外骨骼装甲战略配备的冷却时间缩短35%。",
+            "1423": "TD-110“风暴漩涡”战略配备可供所有绝地潜兵使用。",
+            "1426": "飞鹰掠过战略配备可供所有绝地潜兵使用。",
+            "1427": "轨道彩纸秀战略配备可供所有绝地潜兵使用。",
+            "1428": "轨道炮攻击战略配备可供所有绝地潜兵使用。",
+            "1429": "食腐虫生成调整：+2,900%。",
+            "1437": "“飞鹰”凝固汽油弹空袭战略配备可供所有绝地潜兵使用。",
+            "1438": "AX/FLAM-75“热狗”（AX/FLAM-75 HOT DOG）战略配备可供所有绝地潜兵使用。",
+        }
+        for effect_id, description in resolved.items():
+            self.assertEqual(self.details[effect_id]["description_cn"], description)
+
+        self.assertEqual(self.names["1189"], "“阴霾”云")
+        self.assertEqual(self.names["1289"], "战略配备冷却时间调整")
+        self.assertEqual(self.names["1429"], "敌方生成调整")
+        self.assertEqual(self.values["1129"]["v"][1], 3)
+        self.assertEqual(self.values["1426"]["v"], [2381989410, 4])
+        self.assertEqual(self.values["1426"]["vt"], [4, 1])
+        self.assertEqual(self.values["1427"]["vt"], [4, 1])
+        self.assertEqual(len(self.values), 321)
 
     def test_corrected_effect_details_are_synchronized(self):
         self.assertEqual(
