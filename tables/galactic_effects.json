@@ -112,7 +112,7 @@
     "galacticEffectId": 1160,
     "name": "ARSENAL AUGMENTATION: ORBITAL EMS STRIKE",
     "description": "High Command has authorized the temporary addition of the Orbital EMS Strike Stratagem to all Helldiver loadouts.",
-    "description_cn": "飞鹰电磁冲击波打击战略配备可供所有绝地潜兵使用。"
+    "description_cn": "轨道电磁冲击波攻击战略配备可供所有绝地潜兵使用。"
   },
   "1161": {
     "galacticEffectId": 1161,
@@ -558,7 +558,7 @@
     "galacticEffectId": 1256,
     "name": "ARSENAL AUGMENTATION: E/GL-21 GRENADIER BATTLEMENT",
     "description": "High Command has authorized the temporary addition of the E/GL-21 Grenadier Battlement Stratagem to all Helldiver loadouts.",
-    "description_cn": "E/GL-21 榴弹发射器 战略配备可供所有绝地潜兵使用。"
+    "description_cn": "E/GL-21 掷弹兵防卫墙战略配备可供所有绝地潜兵使用。"
   },
   "1261": {
     "galacticEffectId": 1261,
@@ -1031,8 +1031,8 @@
   "1331": {
     "galacticEffectId": 1331,
     "name": "WEAPONS EXPERIMENTATION",
-    "description": "The <i=1>#V_ONE</i> stratagem is available to all Helldivers.",
-    "description_cn": "<i=1>#V_ONE</i>战略配备可供所有绝地潜兵使用。"
+    "description": "The ONE TRUE FLAG stratagem is available to all Helldivers.",
+    "description_cn": "唯一真旗战略配备可供所有绝地潜兵使用。"
   },
   "1345": {
     "galacticEffectId": 1345,
@@ -1049,20 +1049,20 @@
   "1347": {
     "galacticEffectId": 1347,
     "name": "WEAPONS EXPERIMENTATION",
-    "description": "The <i=1>#V_ONE</i> stratagem is available to all Helldivers.",
-    "description_cn": "<i=1>#V_ONE</i>战略配备可供所有绝地潜兵使用。"
+    "description": "The HOVER PACK stratagem is available to all Helldivers.",
+    "description_cn": "悬浮背包战略配备可供所有绝地潜兵使用。"
   },
   "1348": {
     "galacticEffectId": 1348,
     "name": "WEAPONS EXPERIMENTATION",
-    "description": "The <i=1>#V_ONE</i> stratagem is available to all Helldivers.",
-    "description_cn": "<i=1>#V_ONE</i>战略配备可供所有绝地潜兵使用。"
+    "description": "The DE-ESCALATOR stratagem is available to all Helldivers.",
+    "description_cn": "缓和使者战略配备可供所有绝地潜兵使用。"
   },
   "1349": {
     "galacticEffectId": 1349,
     "name": "WEAPONS EXPERIMENTATION",
-    "description": "The <i=1>#V_ONE</i> stratagem is available to all Helldivers.",
-    "description_cn": "<i=1>#V_ONE</i>战略配备可供所有绝地潜兵使用。"
+    "description": "The K-9 stratagem is available to all Helldivers.",
+    "description_cn": "K-9战略配备可供所有绝地潜兵使用。"
   },
   "1350": {
     "galacticEffectId": 1350,
@@ -1073,8 +1073,8 @@
   "1351": {
     "galacticEffectId": 1351,
     "name": "WEAPONS EXPERIMENTATION",
-    "description": "The <i=1>#V_ONE</i> stratagem is available to all Helldivers.",
-    "description_cn": "<i=1>#V_ONE</i>战略配备可供所有绝地潜兵使用。"
+    "description": "The PORTABLE HELLBOMB stratagem is available to all Helldivers.",
+    "description_cn": "便携式地狱火炸弹战略配备可供所有绝地潜兵使用。"
   },
   "1363": {
     "galacticEffectId": 1363,
@@ -1115,38 +1115,38 @@
   "1383": {
     "galacticEffectId": 1383,
     "name": "WEAPONS EXPERIMENTATION",
-    "description": "The <i=1>#V_ONE</i> stratagem is available to all Helldivers.",
-    "description_cn": "<i=1>#V_ONE</i>战略配备可供所有绝地潜兵使用。"
+    "description": "The ORBITAL GATLING BARRAGE stratagem is available to all Helldivers.",
+    "description_cn": "轨道加特林火力网战略配备可供所有绝地潜兵使用。"
   },
   "1388": {
     "galacticEffectId": 1388,
     "name": "WEAPONS EXPERIMENTATION",
-    "description": "The <i=1>#V_ONE</i> stratagem is available to all Helldivers.",
-    "description_cn": "<i=1>#V_ONE</i>战略配备可供所有绝地潜兵使用。"
+    "description": "The ONE TRUE FLAG stratagem is available to all Helldivers.",
+    "description_cn": "唯一真旗战略配备可供所有绝地潜兵使用。"
   },
   "1389": {
     "galacticEffectId": 1389,
     "name": "WEAPONS EXPERIMENTATION",
-    "description": "The <i=1>#V_ONE</i> stratagem is available to all Helldivers.",
-    "description_cn": "<i=1>#V_ONE</i>战略配备可供所有绝地潜兵使用。"
+    "description": "The DARK FLUID VESSEL stratagem is available to all Helldivers.",
+    "description_cn": "暗液体容器战略配备可供所有绝地潜兵使用。"
   },
   "1390": {
     "galacticEffectId": 1390,
     "name": "WEAPONS EXPERIMENTATION",
-    "description": "The <i=1>#V_ONE</i> stratagem is available to all Helldivers.",
-    "description_cn": "<i=1>#V_ONE</i>战略配备可供所有绝地潜兵使用。"
+    "description": "The BREACHING HAMMER stratagem is available to all Helldivers.",
+    "description_cn": "破门锤战略配备可供所有绝地潜兵使用。"
   },
   "1392": {
     "galacticEffectId": 1392,
     "name": "WEAPONS EXPERIMENTATION",
-    "description": "The <i=1>#V_ONE</i> stratagem is available to all Helldivers.",
-    "description_cn": "<i=1>#V_ONE</i>战略配备可供所有绝地潜兵使用。"
+    "description": "The SUPPLY FRV stratagem is available to all Helldivers.",
+    "description_cn": "补给型快速侦察载具战略配备可供所有绝地潜兵使用。"
   },
   "1393": {
     "galacticEffectId": 1393,
     "name": "WEAPONS EXPERIMENTATION",
-    "description": "The <i=1>#V_ONE</i> stratagem is available to all Helldivers.",
-    "description_cn": "<i=1>#V_ONE</i>战略配备可供所有绝地潜兵使用。"
+    "description": "The INCINERATOR FRV stratagem is available to all Helldivers.",
+    "description_cn": "炽灼型快速侦察载具战略配备可供所有绝地潜兵使用。"
   },
   "1395": {
     "galacticEffectId": 1395,
@@ -1156,20 +1156,20 @@
   "1397": {
     "galacticEffectId": 1397,
     "name": "WEAPONS EXPERIMENTATION",
-    "description": "The <i=1>#V_ONE</i> stratagem is available to all Helldivers.",
-    "description_cn": "<i=1>#V_ONE</i>战略配备可供所有绝地潜兵使用。"
+    "description": "The DOG BREATH stratagem is available to all Helldivers.",
+    "description_cn": "腐息战略配备可供所有绝地潜兵使用。"
   },
   "1398": {
     "galacticEffectId": 1398,
     "name": "WEAPONS EXPERIMENTATION",
-    "description": "The <i=1>#V_ONE</i> stratagem is available to all Helldivers.",
-    "description_cn": "<i=1>#V_ONE</i>战略配备可供所有绝地潜兵使用。"
+    "description": "The GAS MORTAR SENTRY stratagem is available to all Helldivers.",
+    "description_cn": "瓦斯迫击哨戒炮战略配备可供所有绝地潜兵使用。"
   },
   "1399": {
     "galacticEffectId": 1399,
     "name": "WEAPONS EXPERIMENTATION",
-    "description": "The <i=1>#V_ONE</i> stratagem is available to all Helldivers.",
-    "description_cn": "<i=1>#V_ONE</i>战略配备可供所有绝地潜兵使用。"
+    "description": "The STERILIZER stratagem is available to all Helldivers.",
+    "description_cn": "灭菌器战略配备可供所有绝地潜兵使用。"
   },
   "1400": {
     "galacticEffectId": 1400,
@@ -1214,8 +1214,8 @@
   "1416": {
     "galacticEffectId": 1416,
     "name": "WEAPONS EXPERIMENTATION",
-    "description": "The <i=1>#V_ONE</i> stratagem is available to all Helldivers.",
-    "description_cn": "<i=1>#V_ONE</i>战略配备可供所有绝地潜兵使用。"
+    "description": "The SHIELD GENERATOR PACK stratagem is available to all Helldivers.",
+    "description_cn": "防护罩生成包战略配备可供所有绝地潜兵使用。"
   },
   "1417": {
     "galacticEffectId": 1417,
@@ -1225,8 +1225,8 @@
   "1419": {
     "galacticEffectId": 1419,
     "name": "WEAPONS EXPERIMENTATION",
-    "description": "The <i=1>#V_ONE</i> stratagem is available to all Helldivers.",
-    "description_cn": "<i=1>#V_ONE</i>战略配备可供所有绝地潜兵使用。"
+    "description": "The EAGLE GAS AIRSTRIKE stratagem is available to all Helldivers.",
+    "description_cn": "“飞鹰”毒气空袭战略配备可供所有绝地潜兵使用。"
   },
   "1420": {
     "galacticEffectId": 1420,
@@ -1417,5 +1417,39 @@
     "name": "WEAPONS EXPERIMENTATION",
     "description_cn": "AX/FLAM-75“热狗”（AX/FLAM-75 HOT DOG）战略配备可供所有绝地潜兵使用。",
     "description": "The AX/FLAM-75 HOT DOG stratagem is available to all Helldivers."
+  },
+  "1439": {
+    "galacticEffectId": 1439,
+    "name": "WEAPONS EXPERIMENTATION",
+    "description": "The BUZZARD MINI-NUKE STRIKE stratagem is available to all Helldivers.",
+    "description_cn": "“秃鹫”迷你核打击战略配备可供所有绝地潜兵使用。"
+  },
+  "1440": {
+    "galacticEffectId": 1440,
+    "name": "WEAPONS EXPERIMENTATION",
+    "description": "The BUZZARD NAPALM BARRAGE stratagem is available to all Helldivers.",
+    "description_cn": "“秃鹫”凝固汽油弹火力网战略配备可供所有绝地潜兵使用。"
+  },
+  "1333": {
+    "galacticEffectId": 1333,
+    "name": "E-711 EXTRACTION FACILITY",
+    "description_cn": "目前大规模采矿与钻探作业正在进行，旨在从这个前虫窝世界的地方找到高价值物质711元素的踪迹。",
+    "description": "Extensive mining and drilling operations are taking place to comb this former Hive World for all traces of the highly valuable substance known as E-711."
+  },
+  "1387": {
+    "galacticEffectId": 1387,
+    "name": "COMMUNICATIONS ARRAY",
+    "description_cn": "这颗星球上的中继塔是机器人通信的重要工具。",
+    "description": "The relay towers on this planet are important to Automaton communications."
+  },
+  "1272": {
+    "galacticEffectId": 1272,
+    "name": "Reinforcement budget adjustment",
+    "description_cn": "增援预算的配置增量为2。"
+  },
+  "1441": {
+    "galacticEffectId": 1441,
+    "name": "Buzzard rearm cooldown adjustment",
+    "description_cn": "“秃鹫”重新武装的冷却调整配置为减少90秒。同版客户端离线测试未见缩短，联机效果待确认。"
   }
 }
