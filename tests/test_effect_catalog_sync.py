@@ -24,7 +24,7 @@ class EffectCatalogSyncTest(unittest.TestCase):
         )["effects"]
 
     def test_name_mapping_contains_reference_corrections(self):
-        self.assertEqual(len(self.names), 254)
+        self.assertEqual(len(self.names), 257)
         expected = {
             "12": "额外奖励",
             "71": "情报包裹遭泄露",
@@ -90,7 +90,42 @@ class EffectCatalogSyncTest(unittest.TestCase):
         self.assertEqual(self.values["1426"]["v"], [2381989410, 4])
         self.assertEqual(self.values["1426"]["vt"], [4, 1])
         self.assertEqual(self.values["1427"]["vt"], [4, 1])
-        self.assertEqual(len(self.values), 321)
+        self.assertEqual(len(self.values), 322)
+
+    def test_effect_updates_20261228(self):
+        self.assertEqual(self.values["1441"], {"t": 36, "vt": [4, 1], "v": [4294006725, -90]})
+        self.assertEqual(self.names["1272"], "增援预算调整")
+        self.assertEqual(self.names["1333"], "711元素开采设施")
+        self.assertIn("中继塔", self.details["1387"]["description_cn"])
+        self.assertIn("联机效果待确认", self.details["1441"]["description_cn"])
+        self.assertIn("90秒", self.details["1441"]["description_cn"])
+        self.assertIn("轨道电磁冲击波攻击", self.details["1160"]["description_cn"])
+        self.assertIn("掷弹兵防卫墙", self.names["1256"])
+        expected = {
+            "1331": ("唯一真旗", "ONE TRUE FLAG"),
+            "1347": ("悬浮背包", "HOVER PACK"),
+            "1348": ("缓和使者", "DE-ESCALATOR"),
+            "1349": ("K-9", "K-9"),
+            "1351": ("便携式地狱火炸弹", "PORTABLE HELLBOMB"),
+            "1383": ("轨道加特林火力网", "ORBITAL GATLING BARRAGE"),
+            "1388": ("唯一真旗", "ONE TRUE FLAG"),
+            "1389": ("暗液体容器", "DARK FLUID VESSEL"),
+            "1390": ("破门锤", "BREACHING HAMMER"),
+            "1392": ("补给型快速侦察载具", "SUPPLY FRV"),
+            "1393": ("炽灼型快速侦察载具", "INCINERATOR FRV"),
+            "1397": ("腐息", "DOG BREATH"),
+            "1398": ("瓦斯迫击哨戒炮", "GAS MORTAR SENTRY"),
+            "1399": ("灭菌器", "STERILIZER"),
+            "1416": ("防护罩生成包", "SHIELD GENERATOR PACK"),
+            "1419": ("“飞鹰”毒气空袭", "EAGLE GAS AIRSTRIKE"),
+            "1439": ("“秃鹫”迷你核打击", "BUZZARD MINI-NUKE STRIKE"),
+            "1440": ("“秃鹫”凝固汽油弹火力网", "BUZZARD NAPALM BARRAGE"),
+        }
+        for key, (cn, en) in expected.items():
+            with self.subTest(effect_id=key):
+                self.assertEqual(self.names[key], "武器试验")
+                self.assertEqual(self.details[key]["description_cn"], f"{cn}战略配备可供所有绝地潜兵使用。")
+                self.assertEqual(self.details[key]["description"], f"The {en} stratagem is available to all Helldivers.")
 
     def test_corrected_effect_details_are_synchronized(self):
         self.assertEqual(

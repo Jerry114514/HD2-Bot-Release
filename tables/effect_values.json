@@ -1,7 +1,7 @@
 {
  "_meta": {
-  "desc": "银河层效果（GalacticEffect）数值表：effect id → {effectType, valueTypes, values}。用于替换 galactic_effects 描述模板中的 #V_ONE / #V_TWO / #AMOUNT 占位符——官方 planetActiveEffects 只回 id、Darctor RawData 未导出该表，此为唯一公开数值来源（游戏 GalacticEffectSetting 的透传，非文案创作内容）。",
-  "source": "https://helldiverscompanion.com/api/hell-divers-2-api/get-api-data-live → galacticWarEffects[]",
+  "desc": "银河战争效果数值表。键为效果 ID，t 为 effectType，vt 为 valueTypes，v 为 values。数值按官方目录原样保留。",
+  "source": "https://api.live.prod.thehelldiversgame.com/api/WarSeason/GalacticWarEffects",
   "app_version": {
    "HD2": "01.008.001",
    "GEN": "01.000.189",
@@ -9,11 +9,11 @@
    "F": "0",
    "DAY": "2026.12.11"
   },
-  "retrieved_at": "2026-12-22T17:07:44.568419+00:00",
-  "usage": "占位符取值规则：#V_ONE=values[0]，#V_TWO=values[1]，#AMOUNT=values[1]；显示取绝对值，方向由中文模板词表达，值为0视为未知。effectType=32 的 values[0] 是战备载荷哈希，values[1] 是每局可用次数（0 表示无限）。Discord Galactic Wide Web 历史消息用于还原该哈希对应的战备名称。",
-  "refresh": "游戏大版本更新效果数值后手动重取（curl 该 URL 取 galacticWarEffects 字段重新生成本文件）",
-  "count": 321,
-  "live_count": 321,
+  "retrieved_at": "2026-12-28T09:17:33+00:00",
+  "usage": "按效果和字段类型解释数值。类型 32 的首项为物品 mixId，第二项为配发次数参数。类型 36 的第二项按 vt[1] 区分秒数与百分比。配置值不保证已在任务中生效。",
+  "refresh": "按 id 比对官方目录，包括已收录 ID 的两项类型和值。app_version 取自同期 Helldivers Companion。",
+  "count": 322,
+  "live_count": 322,
   "retained_historical_ids": []
  },
  "effects": {
@@ -3534,7 +3534,7 @@
    ],
    "v": [
     2257364273,
-    0
+    3
    ]
   },
   "1440": {
@@ -3545,7 +3545,18 @@
    ],
    "v": [
     1402882285,
-    0
+    3
+   ]
+  },
+  "1441": {
+   "t": 36,
+   "vt": [
+    4,
+    1
+   ],
+   "v": [
+    4294006725,
+    -90
    ]
   }
  }
