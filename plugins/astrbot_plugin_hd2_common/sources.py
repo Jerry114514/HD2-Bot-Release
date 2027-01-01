@@ -68,14 +68,18 @@ def table_candidates(fname: str) -> list:
 
 def load_effect_id_cn() -> dict:
     """加载效果 ID -> 中文词条映射（tables/effect_id_cn.json，官方 planetActiveEffects 用）"""
-    try:
-        path = next((c for c in table_candidates("effect_id_cn.json") if _os.path.exists(c)), "")
-        if not path:
-            return {}
-        with open(path, encoding="utf-8") as f:
-            return {int(k): v for k, v in json.load(f).items()}
-    except Exception:
-        return {}
+    for path in table_candidates("effect_id_cn.json"):
+        try:
+            with open(path, encoding="utf-8") as stream:
+                raw = json.load(stream)
+        except (OSError, ValueError):
+            continue
+        if isinstance(raw, dict):
+            names = {int(k): v.strip() for k, v in raw.items()
+                     if k.isdecimal() and len(k) <= 10 and isinstance(v, str) and v.strip()}
+            if names:
+                return names
+    return {}
 
 
 def load_starmap_sectors() -> dict:

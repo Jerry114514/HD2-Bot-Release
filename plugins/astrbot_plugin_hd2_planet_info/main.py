@@ -126,6 +126,9 @@ VARIANT_GROUP_ICON = {
 
 # 参数 -> 所属分组（分组名未显示在页面上时按此归组兜底）
 VARIANT_GROUP_OF = {
+    "INVASION FLEET": "ILLUMINATE SECT",
+    "BOTNET SQUADRON": "SPECIAL UNIT",
+    "VOTELESS VARIANT": "ILLUMINATE SECT",
     "SPORE BURST STRAIN": "TERMINID BROOD",
     "PREDATOR STRAIN": "TERMINID BROOD",
     "RUPTURE STRAIN": "TERMINID BROOD",
@@ -151,6 +154,9 @@ VARIANT_GROUP_OF = {
 
 # 参数名 -> (译文, 说明)（与对照表完全一致）
 VARIANT_CN = {
+    "INVASION FLEET": ("入侵舰队", "光能者的主要入侵舰队已抵达这颗星球，从傲慢的监督者到成群被洗脑的超级地球平民。见到即消灭，否则将面临暴力抵抗，甚至更糟——叛国宣传。"),
+    "BOTNET SQUADRON": ("机器人网络中队", "机器人网络中队正在这颗星球上威胁理应属于超级地球的领空。自动扫射机压制绝地潜兵的移动，而围攻巡洋舰负责释放轨道轰炸，其唯一目的就是破坏民主的光荣进军。"),
+    "VOTELESS VARIANT": ("无票者变种", "这是比无票者更加暴力的，被光能者奴役的选民，既然如此，我们也以暴力镇压他们。"),
     "SPORE BURST STRAIN": ("孢裂变种", "据报告，该星球上出现了一种受“阴霾”强化的终结族变种，它们会爆裂并释放孢子。"),
     "PREDATOR STRAIN": ("掠食变种", "根据报道，这颗星球上的终结族体现出极强的攻击性，且学会了高速移动的能力与表层伪装色，做好准备，以迅雷之势清扫这些变种。"),
     "RUPTURE STRAIN": ("爆裂虫族变种", "这颗星球上出现了一种从地下破土而出的致命终结族变种。请做好应对钻地敌军的准备。"),
@@ -428,9 +434,10 @@ async def _fetch_planet_official(idx: int) -> dict:
     # 行动变量（planetActiveEffects -> 中文词条）
     eff_cn = _load_effect_id_cn()
     effs = []
-    for pe in st.get("planetActiveEffects") or []:
-        if pe.get("index") == idx:
-            cn = eff_cn.get(pe.get("galacticEffectId"))
+    active = st.get("planetActiveEffects")
+    for pe in active if isinstance(active, list) else ():
+        if isinstance(pe, dict) and pe.get("index") == idx and type(pe.get("galacticEffectId")) is int:
+            cn = eff_cn.get(pe["galacticEffectId"]) or f"#{pe['galacticEffectId']}"
             if cn and cn not in effs:
                 effs.append(cn)
     if effs:

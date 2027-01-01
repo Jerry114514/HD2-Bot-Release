@@ -2,12 +2,14 @@
   "1127": {
     "galacticEffectId": 1127,
     "name": "ARSENAL AUGMENTATION: EAGLE 500KG BOMB",
-    "description": "High Command has authorized the temporary addition of the Eagle 500kg Bomb Stratagem to all Helldiver loadouts."
+    "description": "High Command has authorized the temporary addition of the Eagle 500kg Bomb Stratagem to all Helldiver loadouts.",
+    "status": "仅英文"
   },
   "1128": {
     "galacticEffectId": 1128,
     "name": "ARSENAL AUGMENTATION: EAGLE 500KG BOMB",
-    "description": "High Command has authorized the temporary addition of the Eagle 500kg Bomb Stratagem to all Helldiver loadouts."
+    "description": "High Command has authorized the temporary addition of the Eagle 500kg Bomb Stratagem to all Helldiver loadouts.",
+    "status": "仅英文"
   },
   "1129": {
     "galacticEffectId": 1129,
@@ -24,7 +26,8 @@
   "1133": {
     "galacticEffectId": 1133,
     "name": "ARSENAL AUGMENTATION: A/M-12 MORTAR SENTRY",
-    "description": "High Command has authorized the temporary addition of the A/M-12 Mortar Sentry Stratagem to all Helldiver loadouts."
+    "description": "High Command has authorized the temporary addition of the A/M-12 Mortar Sentry Stratagem to all Helldiver loadouts.",
+    "status": "仅英文"
   },
   "1137": {
     "galacticEffectId": 1137,
@@ -35,7 +38,8 @@
   "1139": {
     "galacticEffectId": 1139,
     "name": "ARSENAL AUGMENTATION: EAGLE NAPALM AIRSTRIKE",
-    "description": "High Command has authorized the temporary addition of the Eagle Napalm Airstrike Stratagem to all Helldiver loadouts."
+    "description": "High Command has authorized the temporary addition of the Eagle Napalm Airstrike Stratagem to all Helldiver loadouts.",
+    "status": "仅英文"
   },
   "1142": {
     "galacticEffectId": 1142,
@@ -64,7 +68,8 @@
   "1148": {
     "galacticEffectId": 1148,
     "name": "ARSENAL AUGMENTATION: EXO-45 PATRIOT EXOSUIT",
-    "description": "High Command has authorized the temporary addition of the EXO-45 Patriot Exosuit Stratagem to all Helldiver loadouts."
+    "description": "High Command has authorized the temporary addition of the EXO-45 Patriot Exosuit Stratagem to all Helldiver loadouts.",
+    "status": "仅英文"
   },
   "1149": {
     "galacticEffectId": 1149,
@@ -112,7 +117,7 @@
     "galacticEffectId": 1160,
     "name": "ARSENAL AUGMENTATION: ORBITAL EMS STRIKE",
     "description": "High Command has authorized the temporary addition of the Orbital EMS Strike Stratagem to all Helldiver loadouts.",
-    "description_cn": "飞鹰电磁冲击波打击战略配备可供所有绝地潜兵使用。"
+    "description_cn": "轨道电磁冲击波攻击战略配备可供所有绝地潜兵使用。"
   },
   "1161": {
     "galacticEffectId": 1161,
@@ -201,7 +206,8 @@
   "1177": {
     "galacticEffectId": 1177,
     "name": "Black Hole",
-    "description": "This planet has been turned into a black hole."
+    "description": "This planet has been turned into a black hole.",
+    "status": "仅英文"
   },
   "1179": {
     "galacticEffectId": 1179,
@@ -218,18 +224,22 @@
   "1184": {
     "galacticEffectId": 1184,
     "name": "ARSENAL AUGMENTATION: MD-I4 INCENDIARY MINES",
-    "description": "High Command has authorized the temporary addition of the MD-I4 Incendiary Mines Stratagem to all Helldiver loadouts."
+    "description": "High Command has authorized the temporary addition of the MD-I4 Incendiary Mines Stratagem to all Helldiver loadouts.",
+    "status": "仅英文",
+    "historical": true
   },
   "1185": {
     "galacticEffectId": 1185,
     "name": "ARSENAL AUGMENTATION: MD-6 ANTI-PERSONNEL MINEFIELD",
-    "description": "High Command has authorized the temporary addition of the MD-6 Anti-Personnel Minefield Stratagem to all Helldiver loadouts."
+    "description": "High Command has authorized the temporary addition of the MD-6 Anti-Personnel Minefield Stratagem to all Helldiver loadouts.",
+    "status": "仅英文",
+    "historical": true
   },
   "1186": {
     "galacticEffectId": 1186,
     "name": "Light Gloom",
     "description": "This world is lightly obscured by a gloom cloud.",
-    "description_cn": "“阴霾”云笼罩强度：+85%。"
+    "description_cn": "“阴霾”云笼罩强度：#SIGNED_TWO%。"
   },
   "1187": {
     "galacticEffectId": 1187,
@@ -312,7 +322,8 @@
   "1204": {
     "galacticEffectId": 1204,
     "name": "LIBERTY DAY",
-    "description": "This planet is celebrating Liberty Day."
+    "description": "This planet is celebrating Liberty Day.",
+    "status": "仅英文"
   },
   "1205": {
     "galacticEffectId": 1205,
@@ -390,13 +401,14 @@
     "galacticEffectId": 1219,
     "name": "Planetary regen adjustment",
     "description": "Planetary regen adjustment: planetary health regeneration is -10,000 HP per hour; theoretical resistance is -1.00%.",
-    "description_cn": "星球抵抗度调整：每小时回复星球血量 -10,000；理论抵抗度 -1.00%。"
+    "description_cn": "星球抵抗度调整：每小时回复星球血量 #COUNT；理论抵抗度 #RATE%。"
   },
   "1222": {
     "galacticEffectId": 1222,
     "name": "Regen Override",
     "description": "Regen Rate is set to a fixed 10000 per hour.",
-    "description_cn": "星球抵抗度调整：每小时回复星球血量 +10,000；理论抵抗度 +1.00%。"
+    "description_cn": "星球抵抗度调整：每小时回复星球血量 #COUNT；理论抵抗度 #RATE%。",
+    "status": "仅英文"
   },
   "1226": {
     "galacticEffectId": 1226,
@@ -558,19 +570,19 @@
     "galacticEffectId": 1256,
     "name": "ARSENAL AUGMENTATION: E/GL-21 GRENADIER BATTLEMENT",
     "description": "High Command has authorized the temporary addition of the E/GL-21 Grenadier Battlement Stratagem to all Helldiver loadouts.",
-    "description_cn": "E/GL-21 榴弹发射器 战略配备可供所有绝地潜兵使用。"
+    "description_cn": "E/GL-21 掷弹兵防卫墙战略配备可供所有绝地潜兵使用。"
   },
   "1261": {
     "galacticEffectId": 1261,
     "name": "EXOSUIT RESERVES",
     "description": "The presence of the DSS near this planet provides a -35% cooldown reduction to all Exosuit stratagems.",
-    "description_cn": "DSS停靠在这颗星球附近，可使所有外骨骼装甲战略配备冷却时间缩短35%。"
+    "description_cn": "DSS停靠在这颗星球附近，可使所有外骨骼装甲战略配备冷却时间缩短#V_TWO%。"
   },
   "1262": {
     "galacticEffectId": 1262,
     "name": "EXOSUIT RESERVES",
     "description": "The presence of the DSS near this planet provides a -35% cooldown reduction to the EXO-49 Emancipator Exosuit stratagem.",
-    "description_cn": "DSS停靠在这颗星球附近，可使EXO-49“解放者”外骨骼装甲战略配备的冷却时间缩短35%。"
+    "description_cn": "DSS停靠在这颗星球附近，可使EXO-49“解放者”外骨骼装甲战略配备的冷却时间缩短#V_TWO%。"
   },
   "1263": {
     "galacticEffectId": 1263,
@@ -581,7 +593,8 @@
   "1267": {
     "galacticEffectId": 1267,
     "name": "ARSENAL AUGMENTATION: ORBITAL GAS STRIKE",
-    "description": "High Command has authorized the temporary addition of the Orbital Gas Strike Stratagem to all Helldiver loadouts."
+    "description": "High Command has authorized the temporary addition of the Orbital Gas Strike Stratagem to all Helldiver loadouts.",
+    "status": "仅英文"
   },
   "1268": {
     "galacticEffectId": 1268,
@@ -599,7 +612,8 @@
     "galacticEffectId": 1274,
     "name": "ARSENAL AUGMENTATION: M-105 STALWART",
     "description": "High Command has authorized the temporary addition of the M-105 Stalwart Stratagem to all Helldiver loadouts.",
-    "description_cn": "M-105 盟友 战略配备可供所有绝地潜兵使用。"
+    "description_cn": "M-105 盟友 战略配备可供所有绝地潜兵使用。",
+    "status": "仅英文"
   },
   "1276": {
     "galacticEffectId": 1276,
@@ -646,17 +660,20 @@
   "1284": {
     "galacticEffectId": 1284,
     "name": "ARSENAL AUGMENTATION: GR-8 RECOILLESS RIFLE",
-    "description": "High Command has authorized the temporary addition of the GR-8 Recoilless Rifle Stratagem to all Helldiver loadouts."
+    "description": "High Command has authorized the temporary addition of the GR-8 Recoilless Rifle Stratagem to all Helldiver loadouts.",
+    "status": "仅英文"
   },
   "1285": {
     "galacticEffectId": 1285,
     "name": "IMPALER RAMPAGE",
-    "description": "Significantly higher Impaler numbers have been observed on this planet."
+    "description": "Significantly higher Impaler numbers have been observed on this planet.",
+    "status": "仅英文"
   },
   "1286": {
     "galacticEffectId": 1286,
     "name": "NEW HOPE CONSTRUCTION SITE",
-    "description": "One of 3 Maximum Security Cities is under construction here."
+    "description": "One of 3 Maximum Security Cities is under construction here.",
+    "status": "仅英文"
   },
   "1287": {
     "galacticEffectId": 1287,
@@ -864,26 +881,31 @@
   },
   "5": {
     "galacticEffectId": 5,
-    "name": "ENEMY FORCE INCREASE"
+    "name": "ENEMY FORCE INCREASE",
+    "status": "待补充"
   },
   "12": {
     "galacticEffectId": 12,
-    "name": "ADDITIONAL PAYOUT"
+    "name": "ADDITIONAL PAYOUT",
+    "status": "待补充"
   },
   "55": {
     "galacticEffectId": 55,
     "name": "INCREASED STARTING AMMO",
-    "description": "Helldiver deploys with maximum number of magazines for their weapons."
+    "description": "Helldiver deploys with maximum number of magazines for their weapons.",
+    "status": "仅英文"
   },
   "67": {
     "galacticEffectId": 67,
     "name": "EXPERIMENTAL SUPER SOLDIERS",
-    "description": "The Helldiver has faster stamina regeneration and slowly regenerates health and injuries automatically."
+    "description": "The Helldiver has faster stamina regeneration and slowly regenerates health and injuries automatically.",
+    "status": "仅英文"
   },
   "70": {
     "galacticEffectId": 70,
     "name": "INTEL SCANNERS",
-    "description": "The location of Intel is indicated on the mini-map."
+    "description": "The location of Intel is indicated on the mini-map.",
+    "status": "仅英文"
   },
   "71": {
     "galacticEffectId": 71,
@@ -894,66 +916,74 @@
   "76": {
     "galacticEffectId": 76,
     "name": "IMPENETRABLE DEFENSE",
-    "description": "The defenses of this planet are so strong that no enemy will be able to invade."
+    "description": "The defenses of this planet are so strong that no enemy will be able to invade.",
+    "status": "仅英文"
   },
   "77": {
     "galacticEffectId": 77,
     "name": "CRIPPLED SUPPLY",
-    "description": "The ability of this planet to attack is crippled."
+    "description": "The ability of this planet to attack is crippled.",
+    "status": "仅英文"
   },
   "80": {
     "galacticEffectId": 80,
-    "name": "MINOR ATTACK INCREASE"
+    "name": "MINOR ATTACK INCREASE",
+    "status": "待补充"
   },
   "87": {
     "galacticEffectId": 87,
     "name": "MORE BATTLEFIELD AMMO",
     "description": "Battlefield pickups on all planets contain 10% more ammo.",
-    "description_cn": "所有星球上的战场拾取物中将增加10%的弹药。"
+    "description_cn": "所有星球上的战场拾取物中将增加#AMOUNT%的弹药。"
   },
   "102": {
     "galacticEffectId": 102,
-    "name": "LARGE ATTACK INCREASE"
+    "name": "LARGE ATTACK INCREASE",
+    "status": "待补充"
   },
   "103": {
     "galacticEffectId": 103,
-    "name": "ATTACK INCREASE"
+    "name": "ATTACK INCREASE",
+    "status": "待补充"
   },
   "104": {
     "galacticEffectId": 104,
-    "name": "SUBSTANTIAL ATTACK INCREASE"
+    "name": "SUBSTANTIAL ATTACK INCREASE",
+    "status": "待补充"
   },
   "105": {
     "galacticEffectId": 105,
-    "name": "MAJOR ATTACK INCREASE"
+    "name": "MAJOR ATTACK INCREASE",
+    "status": "待补充"
   },
   "106": {
     "galacticEffectId": 106,
-    "name": "MASSIVE ATTACK INCREASE"
+    "name": "MASSIVE ATTACK INCREASE",
+    "status": "待补充"
   },
   "113": {
     "galacticEffectId": 113,
     "name": "PLENTYFUL STIMS",
     "description": "Health Packs and Supply boxes contains #V_ONE more Stim Packs.",
-    "description_cn": "医疗包和补给箱中包含[动态值]个额外治疗剂。"
+    "description_cn": "医疗包和补给箱中包含#V_ONE个额外治疗剂。"
   },
   "114": {
     "galacticEffectId": 114,
     "name": "LESS BATTLEFIELD AMMO",
     "description": "Battlefield pickups on all planets contain 10% less ammo.",
-    "description_cn": "所有星球上的战场拾取物中将减少10%的弹药。"
+    "description_cn": "所有星球上的战场拾取物中将减少#AMOUNT%的弹药。"
   },
   "121": {
     "galacticEffectId": 121,
     "name": "MARKET CRASH",
     "description": "Due to the risk of Famine, the market is concerned and prices have gone up #V_ONE%.",
-    "description_cn": "由于饥荒风险，市场陷入恐慌，价格上涨了[动态值]%。"
+    "description_cn": "由于饥荒风险，市场陷入恐慌，价格上涨了#V_ONE%。"
   },
   "1144": {
     "galacticEffectId": 1144,
     "name": "AMMO SHORTAGE",
     "description": "Helldivers deploy with #V_ONE% less magazines.",
-    "description_cn": "绝地潜兵部署时携带弹匣数减少[动态值]%。"
+    "description_cn": "绝地潜兵部署时携带弹匣数减少#V_ONE%。"
   },
   "1159": {
     "galacticEffectId": 1159,
@@ -971,7 +1001,7 @@
     "galacticEffectId": 1182,
     "name": "AERIAL DOMINANCE",
     "description": "Extraction takes 90 seconds less.",
-    "description_cn": "撤离所需时间缩短90秒。"
+    "description_cn": "撤离所需时间缩短#V_TWO秒。"
   },
   "1208": {
     "galacticEffectId": 1208,
@@ -983,56 +1013,56 @@
     "galacticEffectId": 1312,
     "name": "LIGHT GLOOM COVER",
     "description": "Gloom particles interfere with landing Pelicans, increasing extraction times by 20 seconds.",
-    "description_cn": "“阴霾”粒子干扰“鹈鹕”运输机着陆，撤离时间延长20秒。"
+    "description_cn": "“阴霾”粒子干扰“鹈鹕”运输机着陆，撤离时间延长#V_TWO秒。"
   },
   "1313": {
     "galacticEffectId": 1313,
     "name": "MODERATE GLOOM BLANKET",
     "description": "The Gloom covers this planet completely, obstructing a variety of logistical operations.\nExtraction times are increased by 30 seconds and Eagle Re-arm time is increased by 20%.",
-    "description_cn": "“阴霾”已完全笼罩这颗星球，阻碍我们开展各类后勤行动。\n撤离时间延长30秒，“飞鹰”重新装弹时间延长20%。"
+    "description_cn": "“阴霾”已完全笼罩这颗星球，阻碍我们开展各类后勤行动。\n撤离时间延长#V_TWO秒，“飞鹰”重新装弹时间延长#V_ONE:1314%。"
   },
   "1314": {
     "galacticEffectId": 1314,
-    "description_cn": "“飞鹰”的重新装填时间增加 20%。",
+    "description_cn": "“飞鹰”的重新装填时间增加 #V_ONE%。",
     "name": "PILOT SHORTAGE"
   },
   "1315": {
     "galacticEffectId": 1315,
     "name": "HEAVY GLOOM SHROUD",
     "description": "This planet is completely engulfed by the Gloom, severely impeding logistical support.\nExtraction times are increased by 40 seconds, Eagle Re-arm time is increased by 30% and Ammo from pickups is reduced by 50%.",
-    "description_cn": "这颗星球完全被“阴霾”吞没，严重阻碍后勤支援。\n撤离时间延长40秒，“飞鹰”重新装弹时间延长30%，拾取获得的弹药数量减少50%。"
+    "description_cn": "这颗星球完全被“阴霾”吞没，严重阻碍后勤支援。\n撤离时间延长#V_TWO秒，“飞鹰”重新装弹时间延长#V_ONE:1316%，拾取获得的弹药数量减少#V_ONE:1317%。"
   },
   "1316": {
     "galacticEffectId": 1316,
-    "description_cn": "“飞鹰”的重新装填时间增加 30%。",
+    "description_cn": "“飞鹰”的重新装填时间增加 #V_ONE%。",
     "name": "PILOT SHORTAGE"
   },
   "1317": {
     "galacticEffectId": 1317,
-    "description_cn": "弹药箱与补给箱的补给数量减少 50%。",
+    "description_cn": "弹药箱与补给箱的补给数量减少 #V_ONE%。",
     "name": "SUPPLY SHORTAGE"
   },
   "1318": {
     "galacticEffectId": 1318,
     "name": "GLOOM SOURCE",
     "description": "This planet continually produces a thick atmospheric Gloom cover, rendering logistical support extremely challenging.\nTotal Reinforcements are reduced by 20%, Eagle Re-arm time is increased by 30% and Ammo from pickups is reduced by 50%.",
-    "description_cn": "这颗星球持续积累厚重的“阴霾”孢子层，使后勤支援变得极其困难。\n总增援数减少20%，“飞鹰”重新装弹时间延长30%，拾取获得的弹药数量减少50%。"
+    "description_cn": "这颗星球持续积累厚重的“阴霾”孢子层，使后勤支援变得极其困难。\n总增援数减少20%，“飞鹰”重新装弹时间延长#V_ONE:1320%，拾取获得的弹药数量减少#V_ONE:1319%。"
   },
   "1319": {
     "galacticEffectId": 1319,
-    "description_cn": "弹药箱与补给箱的补给数量减少 50%。",
+    "description_cn": "弹药箱与补给箱的补给数量减少 #V_ONE%。",
     "name": "SUPPLY SHORTAGE"
   },
   "1320": {
     "galacticEffectId": 1320,
-    "description_cn": "“飞鹰”的重新装填时间增加 30%。",
+    "description_cn": "“飞鹰”的重新装填时间增加 #V_ONE%。",
     "name": "PILOT SHORTAGE"
   },
   "1331": {
     "galacticEffectId": 1331,
     "name": "WEAPONS EXPERIMENTATION",
-    "description": "The <i=1>#V_ONE</i> stratagem is available to all Helldivers.",
-    "description_cn": "<i=1>#V_ONE</i>战略配备可供所有绝地潜兵使用。"
+    "description": "The ONE TRUE FLAG stratagem is available to all Helldivers.",
+    "description_cn": "唯一真旗战略配备可供所有绝地潜兵使用。"
   },
   "1345": {
     "galacticEffectId": 1345,
@@ -1049,20 +1079,20 @@
   "1347": {
     "galacticEffectId": 1347,
     "name": "WEAPONS EXPERIMENTATION",
-    "description": "The <i=1>#V_ONE</i> stratagem is available to all Helldivers.",
-    "description_cn": "<i=1>#V_ONE</i>战略配备可供所有绝地潜兵使用。"
+    "description": "The HOVER PACK stratagem is available to all Helldivers.",
+    "description_cn": "悬浮背包战略配备可供所有绝地潜兵使用。"
   },
   "1348": {
     "galacticEffectId": 1348,
     "name": "WEAPONS EXPERIMENTATION",
-    "description": "The <i=1>#V_ONE</i> stratagem is available to all Helldivers.",
-    "description_cn": "<i=1>#V_ONE</i>战略配备可供所有绝地潜兵使用。"
+    "description": "The DE-ESCALATOR stratagem is available to all Helldivers.",
+    "description_cn": "缓和使者战略配备可供所有绝地潜兵使用。"
   },
   "1349": {
     "galacticEffectId": 1349,
     "name": "WEAPONS EXPERIMENTATION",
-    "description": "The <i=1>#V_ONE</i> stratagem is available to all Helldivers.",
-    "description_cn": "<i=1>#V_ONE</i>战略配备可供所有绝地潜兵使用。"
+    "description": "The K-9 stratagem is available to all Helldivers.",
+    "description_cn": "K-9战略配备可供所有绝地潜兵使用。"
   },
   "1350": {
     "galacticEffectId": 1350,
@@ -1073,20 +1103,20 @@
   "1351": {
     "galacticEffectId": 1351,
     "name": "WEAPONS EXPERIMENTATION",
-    "description": "The <i=1>#V_ONE</i> stratagem is available to all Helldivers.",
-    "description_cn": "<i=1>#V_ONE</i>战略配备可供所有绝地潜兵使用。"
+    "description": "The PORTABLE HELLBOMB stratagem is available to all Helldivers.",
+    "description_cn": "便携式地狱火炸弹战略配备可供所有绝地潜兵使用。"
   },
   "1363": {
     "galacticEffectId": 1363,
     "name": "PILOT SHORTAGE",
     "description": "Extraction takes 30 additional seconds.",
-    "description_cn": "撤离所需时间延长30秒。"
+    "description_cn": "撤离所需时间延长#V_TWO秒。"
   },
   "1364": {
     "galacticEffectId": 1364,
     "name": "AERIAL DOMINANCE",
     "description": "Extraction takes 30 seconds less.",
-    "description_cn": "撤离所需时间缩短30秒。"
+    "description_cn": "撤离所需时间缩短#V_TWO秒。"
   },
   "1365": {
     "galacticEffectId": 1365,
@@ -1098,55 +1128,55 @@
     "galacticEffectId": 1366,
     "name": "LESS BATTLEFIELD AMMO",
     "description": "Battlefield pickups contain #V_ONE% less ammo.",
-    "description_cn": "战场拾取物中将减少[动态值]%的弹药。"
+    "description_cn": "战场拾取物中将减少#V_ONE%的弹药。"
   },
   "1367": {
     "galacticEffectId": 1367,
     "name": "MEDICAL SUPPLY STRAIN",
     "description": "Number of stims each Helldiver deploys with decreased by 1.",
-    "description_cn": "每位绝地潜兵上阵时配给的治疗剂数量减少1。"
+    "description_cn": "每位绝地潜兵上阵时配给的治疗剂数量减少#V_ONE。"
   },
   "1370": {
     "galacticEffectId": 1370,
     "name": "SLOWER EAGLE REARM",
     "description": "Eagle Rearm time is 15% slower.",
-    "description_cn": "重新武装“飞鹰”的时间减慢15%。"
+    "description_cn": "重新武装“飞鹰”的时间减慢#V_ONE%。"
   },
   "1383": {
     "galacticEffectId": 1383,
     "name": "WEAPONS EXPERIMENTATION",
-    "description": "The <i=1>#V_ONE</i> stratagem is available to all Helldivers.",
-    "description_cn": "<i=1>#V_ONE</i>战略配备可供所有绝地潜兵使用。"
+    "description": "The ORBITAL GATLING BARRAGE stratagem is available to all Helldivers.",
+    "description_cn": "轨道加特林火力网战略配备可供所有绝地潜兵使用。"
   },
   "1388": {
     "galacticEffectId": 1388,
     "name": "WEAPONS EXPERIMENTATION",
-    "description": "The <i=1>#V_ONE</i> stratagem is available to all Helldivers.",
-    "description_cn": "<i=1>#V_ONE</i>战略配备可供所有绝地潜兵使用。"
+    "description": "The ONE TRUE FLAG stratagem is available to all Helldivers.",
+    "description_cn": "唯一真旗战略配备可供所有绝地潜兵使用。"
   },
   "1389": {
     "galacticEffectId": 1389,
     "name": "WEAPONS EXPERIMENTATION",
-    "description": "The <i=1>#V_ONE</i> stratagem is available to all Helldivers.",
-    "description_cn": "<i=1>#V_ONE</i>战略配备可供所有绝地潜兵使用。"
+    "description": "The DARK FLUID VESSEL stratagem is available to all Helldivers.",
+    "description_cn": "暗液体容器战略配备可供所有绝地潜兵使用。"
   },
   "1390": {
     "galacticEffectId": 1390,
     "name": "WEAPONS EXPERIMENTATION",
-    "description": "The <i=1>#V_ONE</i> stratagem is available to all Helldivers.",
-    "description_cn": "<i=1>#V_ONE</i>战略配备可供所有绝地潜兵使用。"
+    "description": "The BREACHING HAMMER stratagem is available to all Helldivers.",
+    "description_cn": "破门锤战略配备可供所有绝地潜兵使用。"
   },
   "1392": {
     "galacticEffectId": 1392,
     "name": "WEAPONS EXPERIMENTATION",
-    "description": "The <i=1>#V_ONE</i> stratagem is available to all Helldivers.",
-    "description_cn": "<i=1>#V_ONE</i>战略配备可供所有绝地潜兵使用。"
+    "description": "The SUPPLY FRV stratagem is available to all Helldivers.",
+    "description_cn": "补给型快速侦察载具战略配备可供所有绝地潜兵使用。"
   },
   "1393": {
     "galacticEffectId": 1393,
     "name": "WEAPONS EXPERIMENTATION",
-    "description": "The <i=1>#V_ONE</i> stratagem is available to all Helldivers.",
-    "description_cn": "<i=1>#V_ONE</i>战略配备可供所有绝地潜兵使用。"
+    "description": "The INCINERATOR FRV stratagem is available to all Helldivers.",
+    "description_cn": "炽灼型快速侦察载具战略配备可供所有绝地潜兵使用。"
   },
   "1395": {
     "galacticEffectId": 1395,
@@ -1156,20 +1186,20 @@
   "1397": {
     "galacticEffectId": 1397,
     "name": "WEAPONS EXPERIMENTATION",
-    "description": "The <i=1>#V_ONE</i> stratagem is available to all Helldivers.",
-    "description_cn": "<i=1>#V_ONE</i>战略配备可供所有绝地潜兵使用。"
+    "description": "The DOG BREATH stratagem is available to all Helldivers.",
+    "description_cn": "腐息战略配备可供所有绝地潜兵使用。"
   },
   "1398": {
     "galacticEffectId": 1398,
     "name": "WEAPONS EXPERIMENTATION",
-    "description": "The <i=1>#V_ONE</i> stratagem is available to all Helldivers.",
-    "description_cn": "<i=1>#V_ONE</i>战略配备可供所有绝地潜兵使用。"
+    "description": "The GAS MORTAR SENTRY stratagem is available to all Helldivers.",
+    "description_cn": "瓦斯迫击哨戒炮战略配备可供所有绝地潜兵使用。"
   },
   "1399": {
     "galacticEffectId": 1399,
     "name": "WEAPONS EXPERIMENTATION",
-    "description": "The <i=1>#V_ONE</i> stratagem is available to all Helldivers.",
-    "description_cn": "<i=1>#V_ONE</i>战略配备可供所有绝地潜兵使用。"
+    "description": "The STERILIZER stratagem is available to all Helldivers.",
+    "description_cn": "灭菌器战略配备可供所有绝地潜兵使用。"
   },
   "1400": {
     "galacticEffectId": 1400,
@@ -1214,8 +1244,8 @@
   "1416": {
     "galacticEffectId": 1416,
     "name": "WEAPONS EXPERIMENTATION",
-    "description": "The <i=1>#V_ONE</i> stratagem is available to all Helldivers.",
-    "description_cn": "<i=1>#V_ONE</i>战略配备可供所有绝地潜兵使用。"
+    "description": "The SHIELD GENERATOR PACK stratagem is available to all Helldivers.",
+    "description_cn": "防护罩生成包战略配备可供所有绝地潜兵使用。"
   },
   "1417": {
     "galacticEffectId": 1417,
@@ -1225,8 +1255,8 @@
   "1419": {
     "galacticEffectId": 1419,
     "name": "WEAPONS EXPERIMENTATION",
-    "description": "The <i=1>#V_ONE</i> stratagem is available to all Helldivers.",
-    "description_cn": "<i=1>#V_ONE</i>战略配备可供所有绝地潜兵使用。"
+    "description": "The EAGLE GAS AIRSTRIKE stratagem is available to all Helldivers.",
+    "description_cn": "“飞鹰”毒气空袭战略配备可供所有绝地潜兵使用。"
   },
   "1420": {
     "galacticEffectId": 1420,
@@ -1301,7 +1331,7 @@
   "1189": {
     "galacticEffectId": 1189,
     "name": "Gloom clouds",
-    "description_cn": "“阴霾”云作用强度：+85%。",
+    "description_cn": "“阴霾”云作用强度：#SIGNED_TWO%。",
     "description": "Gloom clouds: +85%."
   },
   "1270": {
@@ -1313,7 +1343,7 @@
   "1289": {
     "galacticEffectId": 1289,
     "name": "Stratagem cooldown adjustment",
-    "description_cn": "轨道炮攻击战略配备的冷却时间缩短120秒。",
+    "description_cn": "轨道炮攻击战略配备的冷却时间缩短#V_TWO秒。",
     "description": "Stratagem cooldown adjustment: ORBITAL RAILCANNON STRIKE cooldown -120 seconds."
   },
   "1327": {
@@ -1331,13 +1361,13 @@
   "1356": {
     "galacticEffectId": 1356,
     "name": "Enemy spawn adjustments",
-    "description_cn": "巨型者生成调整：+900%。",
+    "description_cn": "巨型者生成调整：#SPAWN%。",
     "description": "Enemy spawn adjustments: Hulk +900%."
   },
   "1358": {
     "galacticEffectId": 1358,
     "name": "Enemy spawn adjustments",
-    "description_cn": "蹂躏者生成调整：+900%。",
+    "description_cn": "蹂躏者生成调整：#SPAWN%。",
     "description": "Enemy spawn adjustments: Devastator +900%."
   },
   "1362": {
@@ -1349,13 +1379,13 @@
   "1384": {
     "galacticEffectId": 1384,
     "name": "Stratagem cooldown adjustment",
-    "description_cn": "EXO-51“伐木者”外骨骼装甲战略配备的冷却时间缩短35%。",
+    "description_cn": "EXO-51“伐木者”外骨骼装甲战略配备的冷却时间缩短#V_TWO%。",
     "description": "Stratagem cooldown adjustment: EXO-51 LUMBERER EXOSUIT cooldown -35%."
   },
   "1385": {
     "galacticEffectId": 1385,
     "name": "Stratagem cooldown adjustment",
-    "description_cn": "EXO-55“突破”外骨骼装甲战略配备的冷却时间缩短35%。",
+    "description_cn": "EXO-55“突破”外骨骼装甲战略配备的冷却时间缩短#V_TWO%。",
     "description": "Stratagem cooldown adjustment: EXO-55 BREAKTHROUGH EXOSUIT cooldown -35%."
   },
   "1407": {
@@ -1379,7 +1409,7 @@
   "1424": {
     "galacticEffectId": 1424,
     "name": "Stratagem cooldown adjustment",
-    "description_cn": "TD-110“风暴漩涡”战略配备的冷却时间缩短120秒。",
+    "description_cn": "TD-110“风暴漩涡”战略配备的冷却时间缩短#V_TWO秒。",
     "description": "Stratagem cooldown adjustment: TD-110 Maelstrom cooldown -120 seconds."
   },
   "1426": {
@@ -1403,7 +1433,7 @@
   "1429": {
     "galacticEffectId": 1429,
     "name": "Enemy spawn adjustments",
-    "description_cn": "食腐虫生成调整：+2,900%。",
+    "description_cn": "食腐虫生成调整：#SPAWN%。",
     "description": "Enemy spawn adjustments: Scavenger +2,900%."
   },
   "1437": {
@@ -1415,7 +1445,335 @@
   "1438": {
     "galacticEffectId": 1438,
     "name": "WEAPONS EXPERIMENTATION",
-    "description_cn": "AX/FLAM-75“热狗”（AX/FLAM-75 HOT DOG）战略配备可供所有绝地潜兵使用。",
+    "description_cn": "AX/FLAM-75“热狗”战略配备可供所有绝地潜兵使用。",
     "description": "The AX/FLAM-75 HOT DOG stratagem is available to all Helldivers."
+  },
+  "1": {
+    "galacticEffectId": 1,
+    "status": "待补充"
+  },
+  "8": {
+    "galacticEffectId": 8,
+    "status": "待补充"
+  },
+  "13": {
+    "galacticEffectId": 13,
+    "status": "待补充"
+  },
+  "95": {
+    "galacticEffectId": 95,
+    "status": "待补充"
+  },
+  "1126": {
+    "galacticEffectId": 1126,
+    "status": "待补充"
+  },
+  "1131": {
+    "galacticEffectId": 1131,
+    "status": "待补充"
+  },
+  "1132": {
+    "galacticEffectId": 1132,
+    "status": "待补充"
+  },
+  "1134": {
+    "galacticEffectId": 1134,
+    "status": "待补充"
+  },
+  "1135": {
+    "galacticEffectId": 1135,
+    "status": "待补充"
+  },
+  "1136": {
+    "galacticEffectId": 1136,
+    "status": "待补充"
+  },
+  "1138": {
+    "galacticEffectId": 1138,
+    "status": "待补充"
+  },
+  "1140": {
+    "galacticEffectId": 1140,
+    "status": "待补充"
+  },
+  "1141": {
+    "galacticEffectId": 1141,
+    "status": "待补充"
+  },
+  "1176": {
+    "galacticEffectId": 1176,
+    "status": "待补充"
+  },
+  "1191": {
+    "galacticEffectId": 1191,
+    "status": "待补充"
+  },
+  "1192": {
+    "galacticEffectId": 1192,
+    "status": "待补充"
+  },
+  "1201": {
+    "galacticEffectId": 1201,
+    "status": "待补充"
+  },
+  "1218": {
+    "galacticEffectId": 1218,
+    "status": "待补充"
+  },
+  "1220": {
+    "galacticEffectId": 1220,
+    "name": "星球抵抗度调整",
+    "description_cn": "星球抵抗度调整：每小时回复星球血量 #COUNT；理论抵抗度 #RATE%。",
+    "status": "待补充"
+  },
+  "1223": {
+    "galacticEffectId": 1223,
+    "status": "待补充"
+  },
+  "1224": {
+    "galacticEffectId": 1224,
+    "status": "待补充"
+  },
+  "1225": {
+    "galacticEffectId": 1225,
+    "status": "待补充"
+  },
+  "1250": {
+    "galacticEffectId": 1250,
+    "status": "待补充"
+  },
+  "1251": {
+    "galacticEffectId": 1251,
+    "status": "待补充"
+  },
+  "1253": {
+    "galacticEffectId": 1253,
+    "status": "待补充"
+  },
+  "1255": {
+    "galacticEffectId": 1255,
+    "status": "待补充"
+  },
+  "1257": {
+    "galacticEffectId": 1257,
+    "status": "待补充"
+  },
+  "1258": {
+    "galacticEffectId": 1258,
+    "status": "待补充"
+  },
+  "1264": {
+    "galacticEffectId": 1264,
+    "status": "待补充"
+  },
+  "1265": {
+    "galacticEffectId": 1265,
+    "status": "待补充"
+  },
+  "1271": {
+    "galacticEffectId": 1271,
+    "status": "待补充"
+  },
+  "1272": {
+    "galacticEffectId": 1272,
+    "name": "Reinforcement budget adjustment",
+    "description_cn": "增援预算的配置增量为#V_ONE。"
+  },
+  "1273": {
+    "galacticEffectId": 1273,
+    "status": "待补充"
+  },
+  "1275": {
+    "galacticEffectId": 1275,
+    "status": "待补充"
+  },
+  "1278": {
+    "galacticEffectId": 1278,
+    "status": "待补充"
+  },
+  "1294": {
+    "galacticEffectId": 1294,
+    "status": "待补充"
+  },
+  "1296": {
+    "galacticEffectId": 1296,
+    "status": "待补充"
+  },
+  "1297": {
+    "galacticEffectId": 1297,
+    "status": "待补充"
+  },
+  "1298": {
+    "galacticEffectId": 1298,
+    "status": "待补充"
+  },
+  "1299": {
+    "galacticEffectId": 1299,
+    "status": "待补充"
+  },
+  "1300": {
+    "galacticEffectId": 1300,
+    "status": "待补充"
+  },
+  "1301": {
+    "galacticEffectId": 1301,
+    "status": "待补充"
+  },
+  "1302": {
+    "galacticEffectId": 1302,
+    "status": "待补充"
+  },
+  "1305": {
+    "galacticEffectId": 1305,
+    "status": "待补充"
+  },
+  "1321": {
+    "galacticEffectId": 1321,
+    "status": "待补充"
+  },
+  "1322": {
+    "galacticEffectId": 1322,
+    "status": "待补充"
+  },
+  "1323": {
+    "galacticEffectId": 1323,
+    "status": "待补充"
+  },
+  "1325": {
+    "galacticEffectId": 1325,
+    "status": "待补充"
+  },
+  "1326": {
+    "galacticEffectId": 1326,
+    "status": "待补充"
+  },
+  "1328": {
+    "galacticEffectId": 1328,
+    "status": "待补充"
+  },
+  "1332": {
+    "galacticEffectId": 1332,
+    "status": "待补充"
+  },
+  "1333": {
+    "galacticEffectId": 1333,
+    "name": "E-711 EXTRACTION FACILITY",
+    "description": "Extensive mining and drilling operations are taking place to comb this former Hive World for all traces of the highly valuable substance known as E-711.",
+    "description_cn": "目前大规模采矿与钻探作业正在进行，旨在从这个前虫窝世界的地方找到高价值物质711元素的踪迹。"
+  },
+  "1334": {
+    "galacticEffectId": 1334,
+    "status": "待补充"
+  },
+  "1335": {
+    "galacticEffectId": 1335,
+    "status": "待补充"
+  },
+  "1336": {
+    "galacticEffectId": 1336,
+    "status": "待补充"
+  },
+  "1337": {
+    "galacticEffectId": 1337,
+    "status": "待补充"
+  },
+  "1338": {
+    "galacticEffectId": 1338,
+    "status": "待补充"
+  },
+  "1339": {
+    "galacticEffectId": 1339,
+    "status": "待补充"
+  },
+  "1340": {
+    "galacticEffectId": 1340,
+    "status": "待补充"
+  },
+  "1341": {
+    "galacticEffectId": 1341,
+    "status": "待补充"
+  },
+  "1343": {
+    "galacticEffectId": 1343,
+    "status": "待补充"
+  },
+  "1354": {
+    "galacticEffectId": 1354,
+    "status": "待补充"
+  },
+  "1368": {
+    "galacticEffectId": 1368,
+    "status": "待补充"
+  },
+  "1369": {
+    "galacticEffectId": 1369,
+    "status": "待补充"
+  },
+  "1371": {
+    "galacticEffectId": 1371,
+    "status": "待补充"
+  },
+  "1381": {
+    "galacticEffectId": 1381,
+    "status": "待补充"
+  },
+  "1382": {
+    "galacticEffectId": 1382,
+    "status": "待补充"
+  },
+  "1387": {
+    "galacticEffectId": 1387,
+    "name": "COMMUNICATIONS ARRAY",
+    "description": "The relay towers on this planet are important to Automaton communications.",
+    "description_cn": "这颗星球上的中继塔是机器人通信的重要工具。"
+  },
+  "1394": {
+    "galacticEffectId": 1394,
+    "status": "待补充"
+  },
+  "1396": {
+    "galacticEffectId": 1396,
+    "status": "待补充"
+  },
+  "1406": {
+    "galacticEffectId": 1406,
+    "status": "待补充"
+  },
+  "1409": {
+    "galacticEffectId": 1409,
+    "status": "待补充"
+  },
+  "1410": {
+    "galacticEffectId": 1410,
+    "status": "待补充"
+  },
+  "1411": {
+    "galacticEffectId": 1411,
+    "status": "待补充"
+  },
+  "1412": {
+    "galacticEffectId": 1412,
+    "status": "待补充"
+  },
+  "1415": {
+    "galacticEffectId": 1415,
+    "status": "待补充"
+  },
+  "1439": {
+    "galacticEffectId": 1439,
+    "name": "WEAPONS EXPERIMENTATION",
+    "description": "The BUZZARD MINI-NUKE STRIKE stratagem is available to all Helldivers.",
+    "description_cn": "“秃鹫”迷你核打击战略配备可供所有绝地潜兵使用。"
+  },
+  "1440": {
+    "galacticEffectId": 1440,
+    "name": "WEAPONS EXPERIMENTATION",
+    "description": "The BUZZARD NAPALM BARRAGE stratagem is available to all Helldivers.",
+    "description_cn": "“秃鹫”凝固汽油弹火力网战略配备可供所有绝地潜兵使用。"
+  },
+  "1441": {
+    "galacticEffectId": 1441,
+    "name": "Buzzard rearm cooldown adjustment",
+    "description_cn": "“秃鹫”重新武装的冷却调整配置为减少#V_TWO秒。"
   }
 }

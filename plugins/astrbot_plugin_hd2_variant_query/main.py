@@ -36,7 +36,7 @@ def _validate_status(status, effects=True):
     if effects:
         if not isinstance(status.get("planetActiveEffects"),list):
             raise ValueError("变种源缺少星球效果列表")
-        if any(not isinstance(e,dict) or not isinstance(e.get("index"),int) or not isinstance(e.get("galacticEffectId"),int)
+        if any(not isinstance(e,dict) or not isinstance(e.get("index"),int) or type(e.get("galacticEffectId")) is not int
                for e in status["planetActiveEffects"]):
             raise ValueError("星球效果字段无效")
     return status
@@ -88,7 +88,7 @@ async def _scan_all_variants(deadline=None):
             if effect["index"] not in indices: continue
             effect_id=effect["galacticEffectId"]
             label=mapping.get(effect_id)
-            if label is None:
+            if label is None or label == f"效果 #{effect_id}":
                 unknown.add(effect_id);continue
             key=known.get(normalize(label))
             if key:

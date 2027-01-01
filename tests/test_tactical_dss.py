@@ -11,7 +11,7 @@ install()
 from test_core import ROOT, snapshot  # noqa: F401
 from PIL import Image, ImageDraw
 
-from astrbot_plugin_hd2_common import commands, data, tactical
+from astrbot_plugin_hd2_common import commands, data, effects, tactical
 from astrbot_plugin_hd2_war_report import station_card, planet_card
 
 
@@ -123,7 +123,9 @@ class TacticalObjectiveTest(unittest.TestCase):
         count = values["effects"]["1219"]["v"][0]
         self.assertEqual(count / 10_000, -1.0)
         self.assertEqual(details["1219"]["name"], "Planetary regen adjustment")
-        self.assertIn("理论抵抗度 -1.00%", details["1219"]["description_cn"])
+        spec = values["effects"]["1219"]
+        row = {"effectType": 77, "valueTypes": [1, 0], "values": [count, 0]}
+        self.assertIn("理论抵抗度 -1.00%", effects.describe(details["1219"]["description_cn"], spec, row))
         self.assertEqual(names["1219"], "星球抵抗度调整")
 
     def test_waypoints_prefer_live_main_site_table(self):

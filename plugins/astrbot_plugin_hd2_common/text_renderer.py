@@ -2,7 +2,8 @@
 import html
 import re
 
-from . import data, orders, tactical
+from . import data, effects, orders, tactical
+from .sources import load_effect_id_cn
 from .view_model import FACTIONS, TASK_NAMES, campaign_rows, mo_tasks, planet_name
 
 
@@ -55,12 +56,22 @@ def planet_text(doc, planet, rate=None):
              f"净速率：{value(rate['net'], 3)}%/h（{rate['source_label']}）"]
     if state['deadline']:
         lines.append("防御截止：" + str(state['deadline']))
-    for key, label in (("biome", "生态"), ("environmentals", "环境"), ("hazards", "环境风险"), ("activeEffects", "行动效果")):
+    for key, label in (("biome", "生态"), ("environmentals", "环境"), ("hazards", "环境风险")):
         items = planet.get(key)
         if items:
             if not isinstance(items, list):
                 items = [items]
             lines.append(label + "：" + "；".join(clean(x.get("description") or x.get("name")) if isinstance(x, dict) else clean(x) for x in items))
+    active = planet.get("activeEffects")
+    if active:
+        rows = effects.items(active, load_effect_id_cn(), {}, effects.catalog(doc, active))
+        if rows:
+            lines.append("行动效果：")
+            for row in rows:
+                label, desc = clean(row["label"]), clean(row["desc"])
+                if desc and not desc.startswith(label + "："):
+                    desc = label + "：" + desc
+                lines.append("• " + (desc or label))
     objectives = tactical.compute_for(doc, planet.get("index"))
     lines.append("🎯 战术目标：")
     if not objectives:

@@ -24,7 +24,7 @@ class EffectCatalogSyncTest(unittest.TestCase):
         )["effects"]
 
     def test_name_mapping_contains_reference_corrections(self):
-        self.assertEqual(len(self.names), 254)
+        self.assertEqual(len(self.names), 324)
         expected = {
             "12": "额外奖励",
             "71": "情报包裹遭泄露",
@@ -68,17 +68,17 @@ class EffectCatalogSyncTest(unittest.TestCase):
         resolved = {
             "1129": "轨道激光炮战略配备可供所有绝地潜兵使用。",
             "1178": "FX-12 防护罩生成中继器战略配备可供所有绝地潜兵使用。",
-            "1189": "“阴霾”云作用强度：+85%。",
+            "1189": "“阴霾”云作用强度：#SIGNED_TWO%。",
             "1210": "绝地喷射舱空间优化强化资源在全部任务中自动激活。",
-            "1289": "轨道炮攻击战略配备的冷却时间缩短120秒。",
-            "1384": "EXO-51“伐木者”外骨骼装甲战略配备的冷却时间缩短35%。",
+            "1289": "轨道炮攻击战略配备的冷却时间缩短#V_TWO秒。",
+            "1384": "EXO-51“伐木者”外骨骼装甲战略配备的冷却时间缩短#V_TWO%。",
             "1423": "TD-110“风暴漩涡”战略配备可供所有绝地潜兵使用。",
             "1426": "飞鹰掠过战略配备可供所有绝地潜兵使用。",
             "1427": "轨道彩纸秀战略配备可供所有绝地潜兵使用。",
             "1428": "轨道炮攻击战略配备可供所有绝地潜兵使用。",
-            "1429": "食腐虫生成调整：+2,900%。",
+            "1429": "食腐虫生成调整：#SPAWN%。",
             "1437": "“飞鹰”凝固汽油弹空袭战略配备可供所有绝地潜兵使用。",
-            "1438": "AX/FLAM-75“热狗”（AX/FLAM-75 HOT DOG）战略配备可供所有绝地潜兵使用。",
+            "1438": "AX/FLAM-75“热狗”战略配备可供所有绝地潜兵使用。",
         }
         for effect_id, description in resolved.items():
             self.assertEqual(self.details[effect_id]["description_cn"], description)
@@ -90,7 +90,7 @@ class EffectCatalogSyncTest(unittest.TestCase):
         self.assertEqual(self.values["1426"]["v"], [2381989410, 4])
         self.assertEqual(self.values["1426"]["vt"], [4, 1])
         self.assertEqual(self.values["1427"]["vt"], [4, 1])
-        self.assertEqual(len(self.values), 321)
+        self.assertEqual(len(self.values), 322)
 
     def test_corrected_effect_details_are_synchronized(self):
         self.assertEqual(
@@ -98,7 +98,7 @@ class EffectCatalogSyncTest(unittest.TestCase):
             "Planetary regen adjustment",
         )
         self.assertEqual(self.details["1222"]["name"], "Regen Override")
-        self.assertIn("理论抵抗度 -1.00%", self.details["1219"]["description_cn"])
+        self.assertIn("理论抵抗度 #RATE%", self.details["1219"]["description_cn"])
         self.assertEqual(
             self.details["1359"]["description_cn"],
             "机器人已向该星球部署了大量蹂躏者。请做好应对重甲敌军的准备。",

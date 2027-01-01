@@ -180,7 +180,7 @@
         {
           "key": "Eagle Air Raids",
           "name": "Eagle Air Raids",
-          "cn": "“飞鹰风暴”空袭",
+          "cn": "“飞鹰”风暴",
           "desc": "任务期间将周期性部署“飞鹰”机枪扫射",
           "effect_ids": [
             1425,
@@ -191,7 +191,7 @@
         {
           "key": "Ordnance Air Raids",
           "name": "Ordnance Air Raids",
-          "cn": "轨道轰炸支援",
+          "cn": "星球轰炸",
           "desc": "轨道火力网轰炸在任务期间周期性部署。",
           "effect_ids": [
             1208,
@@ -201,7 +201,7 @@
         {
           "key": "SEAF Garrison",
           "name": "SEAF Garrison",
-          "cn": "SEAF武装部队驻守",
+          "cn": "超级地球武装部队驻守",
           "desc": "区域内存在SEAF部队，且战场上会周期性投放多种装备的SEAF重装部队。",
           "effect_ids": [
             1400,
@@ -229,7 +229,7 @@
           "key": "Mindless Masses",
           "name": "Mindless Masses",
           "cn": "无脑群氓",
-          "desc": "可恶的光能者，不仅剥夺了这颗星球上的公民投票权，还要把他们变成丧尸来攻击我们。做好准备，应对堪比终结族的丧尸大军——不要有心理负担。",
+          "desc": "光能者正在这颗星球上将大批超级地球公民转化为无票者型敌人。准备迎战这群遭到洗脑、思维扭曲的暴徒。",
           "effect_ids": [
             1377,
             1378
@@ -239,7 +239,7 @@
           "key": "Appropriators",
           "name": "Appropriators",
           "cn": "占领者",
-          "desc": "这颗星球上的光能者只有他们的同类，这或许表现出光能者的极端排外，也可能表明他们的用心极其险恶。做好准备，应对可能出现的异形构造体。",
+          "desc": "光能者部署在这颗星球上的只有同族，这抑或说明此次行动至关重要，抑或暴露出他们排外的本性。准备迎击他们的步兵、无人机以及操作型机械体。",
           "effect_ids": [
             1379,
             1380
@@ -277,7 +277,7 @@
           "key": "The Great Host",
           "name": "The Great Host",
           "cn": "大军",
-          "desc": "在默里迪亚虫洞帷幕后秘密建造的光能者入侵舰队，正全速驶向超级地球。",
+          "desc": "在默里迪恩虫洞掩护下秘密建造的光能者入侵舰队。目前正向超级地球进发。",
           "effect_ids": [
             1269
           ]
@@ -285,8 +285,8 @@
         {
           "key": "Exostorm Level 1",
           "name": "Exostorm Level 1",
-          "cn": "异界风暴 1 级",
-          "desc": "由异界尖塔引发的非自然气候现象。概率引发局部地区的沙尘暴。",
+          "cn": "1级异界风暴",
+          "desc": "多个异界风暴区分别在星球各地出现，迅速积聚势头。",
           "effect_ids": [
             1373
           ]
@@ -294,8 +294,8 @@
         {
           "key": "Exostorm Level 2",
           "name": "Exostorm Level 2",
-          "cn": "异界风暴 2 级",
-          "desc": "这是第二级的异界风暴。会生成出扭曲现实场的闪电。",
+          "cn": "2级异界风暴",
+          "desc": "异界风暴锋面正在汇聚，形成质密的风暴系统，恐将吞噬整颗星球。",
           "effect_ids": [
             1374
           ]
@@ -303,8 +303,8 @@
         {
           "key": "Exostorm Level 3",
           "name": "Exostorm Level 3",
-          "cn": "异界风暴 3 级",
-          "desc": "最高级别的异界风暴。会生成出扭曲现实场的闪电的同时，会不断刮起龙卷风，撕裂被吸入其中的一切。星球表面的颜色，也昭示出不祥之兆。",
+          "cn": "3级异界风暴",
+          "desc": "异界风暴已达到临界质量，整颗星球都被这场不祥的风暴所裹挟，彻底颠覆大气物理定律。",
           "effect_ids": [
             1375
           ]
@@ -312,7 +312,7 @@
         {
           "key": "Polyvoid",
           "name": "Polyvoid",
-          "cn": "寂域环境",
+          "cn": "寂域",
           "desc": "由于过多的异界尖塔导致的重力场域异常现象，已使整颗星球堕入寂域。在任何探测器都找不到的地方...不敢想象发生了什么...",
           "effect_ids": [
             1376
@@ -330,8 +330,8 @@
         {
           "key": "ANNIHILATION",
           "name": "ANNIHILATION",
-          "cn": "已毁",
-          "desc": "经过代表暴政的默里迪亚虫洞摧残过后，仅留这一片残迹时刻提醒着我们暴政的下场。",
+          "cn": "碎裂星球",
+          "desc": "被默里迪恩奇点摧毁的星球残骸。它庄严地提醒着我们，暴政必将带来毁灭。",
           "effect_ids": [
             1241
           ]
@@ -376,7 +376,7 @@
           "key": "MERIDIAN BLACK HOLE",
           "name": "MERIDIAN BLACK HOLE",
           "cn": "默里迪恩黑洞",
-          "desc": "繁荣的梅里迪亚被腐蚀成终结族超级殖民地，需要使用神秘的暗流将其摧毁。剩下的只有这道银河疤痕。",
+          "desc": "曾经欣欣向荣的默里迪亚沦为终结族超级拓殖地，不得不使用神秘的暗液体将其摧毁。如今唯有这道银河系的疤痕，昭示着它曾经的存在。",
           "effect_ids": [
             1229
           ]
@@ -385,7 +385,7 @@
           "key": "FRACTURED PLANET",
           "name": "FRACTURED PLANET",
           "cn": "碎裂星球",
-          "desc": "一颗被梅里迪亚奇点撕裂的行星所剩的一切，是暴政在身后留下荒凉的庄严警示。",
+          "desc": "被默里迪恩奇点摧毁的星球残骸。它庄严地提醒着我们，暴政必将带来毁灭。",
           "effect_ids": [
             1252
           ]
@@ -394,7 +394,7 @@
           "key": "OUTPOST ALPHA",
           "name": "OUTPOST ALPHA",
           "cn": "阿尔法哨站",
-          "desc": "在阴霾肆虐的太空中建立的第一个载人航天站。",
+          "desc": "首个在“阴霾”侵蚀星域建立的人类驻军据点。",
           "effect_ids": [
             1304
           ]
@@ -403,7 +403,7 @@
           "key": "HIVE WORLD",
           "name": "HIVE WORLD",
           "cn": "虫窝世界",
-          "desc": "这颗星球已被终结族完全侵扰，里里外外都变成了暴政的巢穴。它是阴霾孢子的来源。",
+          "desc": "这颗星球已被终结族彻底侵占，从内到外被改造成了暴政的虫巢。现已变成了“阴霾”孢子的来源。",
           "effect_ids": [
             1311
           ]
@@ -412,7 +412,7 @@
           "key": "CONVENTIONAL BLACK HOLE",
           "name": "CONVENTIONAL BLACK HOLE",
           "cn": "常规黑洞",
-          "desc": "这颗前行星现在只不过是一个正常、稳定的黑洞。",
+          "desc": "这颗昔日行星现在不过是一个没什么特别的稳定黑洞。",
           "effect_ids": [
             1352
           ]
@@ -617,7 +617,7 @@
           "key": "Planetary regen adjustment",
           "name": "Planetary regen adjustment",
           "cn": "星球抵抗度调整",
-          "desc": "星球抵抗度调整：每小时回复星球血量 -10,000；理论抵抗度 -1.00%。",
+          "desc": "",
           "effect_ids": [
             1219
           ]
@@ -625,8 +625,8 @@
         {
           "key": "班机延误",
           "name": "班机延误",
-          "cn": "班机延误",
-          "desc": "撤离时间额外延迟 30 秒。",
+          "cn": "中度“阴霾”笼罩",
+          "desc": "",
           "effect_ids": [
             1313
           ]
@@ -635,7 +635,7 @@
           "key": "PILOT SHORTAGE",
           "name": "PILOT SHORTAGE",
           "cn": "缺少飞行员",
-          "desc": "“飞鹰”的重新装填时间增加 20%。",
+          "desc": "",
           "effect_ids": [
             1314
           ]
@@ -643,8 +643,8 @@
         {
           "key": "班机延误",
           "name": "班机延误",
-          "cn": "班机延误",
-          "desc": "撤离时间额外延迟 40 秒。",
+          "cn": "重度“阴霾”笼罩",
+          "desc": "",
           "effect_ids": [
             1315
           ]
@@ -653,7 +653,7 @@
           "key": "PILOT SHORTAGE",
           "name": "PILOT SHORTAGE",
           "cn": "缺少飞行员",
-          "desc": "“飞鹰”的重新装填时间增加 30%。",
+          "desc": "",
           "effect_ids": [
             1316,
             1320
@@ -663,7 +663,7 @@
           "key": "SUPPLY SHORTAGE",
           "name": "SUPPLY SHORTAGE",
           "cn": "补给不足",
-          "desc": "弹药箱与补给箱的补给数量减少 50%。",
+          "desc": "",
           "effect_ids": [
             1317,
             1319
@@ -672,8 +672,8 @@
         {
           "key": "预算削减",
           "name": "预算削减",
-          "cn": "预算削减",
-          "desc": "小队可用的最大增援 -1。",
+          "cn": "“阴霾”源头",
+          "desc": "",
           "effect_ids": [
             1318
           ]
@@ -689,7 +689,7 @@
           "key": "Xenoentomology Center",
           "name": "Xenoentomology Center",
           "cn": "异星昆虫学研究中心",
-          "desc": "那些研究终结族行为、生态学和E-710潜力的人聚集在这里进行跨学科研究。",
+          "desc": "研究终结族行为、生态学以及710元素潜能的学者在此汇集进行跨学科研究。",
           "effect_ids": [
             1197
           ]
@@ -698,7 +698,7 @@
           "key": "Deep Mantle Forge Complex",
           "name": "Deep Mantle Forge Complex",
           "cn": "深部地幔铸造复合体",
-          "desc": "这个星球上的冶炼厂和炼油厂将原材料转化为可用的硬件。",
+          "desc": "此星球上的冶炼厂和精炼厂可将原料变为实用的硬件。",
           "effect_ids": [
             1198
           ]
@@ -707,7 +707,7 @@
           "key": "DEMOCRACY SPACE STATION",
           "name": "DEMOCRACY SPACE STATION",
           "cn": "民主空间站",
-          "desc": "由绝地潜兵操作的大规模解放武器。以士兵的鲜血与纳税人的信用点铸造，这一技术奇迹正是民主的具现。",
+          "desc": "绝地潜兵操纵的大规模解放武器。用士兵鲜血和纳税人税款铸就的这一技术奇迹堪称民主的象征。",
           "effect_ids": [
             1217
           ]
@@ -716,7 +716,7 @@
           "key": "FACTORY HUB",
           "name": "FACTORY HUB",
           "cn": "工厂枢纽",
-          "desc": "这个星球上的辛勤劳动者生产着对战争努力以及超级地球繁荣至关重要的商品。",
+          "desc": "此星球上的辛勤工人生产重要物资，用于支援战争以及超级地球的光明未来。",
           "effect_ids": [
             1232
           ]
@@ -725,7 +725,7 @@
           "key": "CENTER OF SCIENCE",
           "name": "CENTER OF SCIENCE",
           "cn": "科学中心",
-          "desc": "在这个星球上，科学部最优秀、最聪明的人正在努力实现他们的下一个突破。",
+          "desc": "在此星球上，科学部的顶尖人才正在全力推动下一项突破。",
           "effect_ids": [
             1234
           ]
@@ -734,7 +734,7 @@
           "key": "CENTER FOR CIVILIAN SURVEILLANCE AND SAFETY",
           "name": "CENTER FOR CIVILIAN SURVEILLANCE AND SAFETY",
           "cn": "公民监控和安全中心",
-          "desc": "真理部在这里分析公民的活动、言语、数据、DNA、RNA和神经拓扑结构。",
+          "desc": "真理部在这里分析公民的活动、言论、数据、DNA、RNA和神经拓扑结构。",
           "effect_ids": [
             1236
           ]
@@ -743,7 +743,7 @@
           "key": "JET BRIGADE FACTORIES",
           "name": "JET BRIGADE FACTORIES",
           "cn": "喷气旅孵化厂",
-          "desc": "这里生产了垂直增强的喷气旅士兵。",
+          "desc": "经过垂直强化的喷气旅士兵就在这里出产。",
           "effect_ids": [
             1239
           ]
@@ -761,7 +761,7 @@
           "key": "ARSENAL AUGMENTATION: M-102 FAST RECONNAISSANCE VEHICLE",
           "name": "ARSENAL AUGMENTATION: M-102 FAST RECONNAISSANCE VEHICLE",
           "cn": "军械库扩充：M-102 炮手快速侦察载具",
-          "desc": "最高指挥部已授权在所有绝地潜兵装载中临时增加M-102快速侦察车战略配备。",
+          "desc": "M-102 快速侦察车 战略配备可供所有绝地潜兵使用。",
           "effect_ids": [
             1279
           ]
@@ -770,7 +770,7 @@
           "key": "HELLDIVER TRAINING FACILITIES",
           "name": "HELLDIVER TRAINING FACILITIES",
           "cn": "绝地潜兵训练基地",
-          "desc": "在这里，最优秀的人会接受严格的绝地潜兵训练，这将为他们赢得斗篷。",
+          "desc": "万里挑一的精英在这里接受严格的绝地潜兵训练，争取赢得披肩。",
           "effect_ids": [
             1282
           ]
@@ -779,7 +779,7 @@
           "key": "NEW HOPE CITY",
           "name": "NEW HOPE CITY",
           "cn": "希望新城",
-          "desc": "旗舰级最高安全城市。暴政无法攻克；这是联邦的未来。",
+          "desc": "最高安全级别城市中的王牌。暴政无法攻破之城，联邦的未来。",
           "effect_ids": [
             1287
           ]
@@ -788,7 +788,7 @@
           "key": "NEW ASPIRATION CITY",
           "name": "NEW ASPIRATION CITY",
           "cn": "志向新城",
-          "desc": "三大最高安全城市之一。暴政无法攻克；这是联邦的未来。",
+          "desc": "三大最高安全级别城市之一。暴政无法攻破之城，联邦的未来。",
           "effect_ids": [
             1291
           ]
@@ -797,7 +797,7 @@
           "key": "NEW YEARNING CITY",
           "name": "NEW YEARNING CITY",
           "cn": "盛盼新城",
-          "desc": "三大最高安全城市之一。暴政无法攻克；这是联邦的未来。",
+          "desc": "三大最高安全级别城市之一。暴政无法攻破之城，联邦的未来。",
           "effect_ids": [
             1292
           ]
@@ -806,7 +806,7 @@
           "key": "ULTRAMAFIC MINE",
           "name": "ULTRAMAFIC MINE",
           "cn": "超镁铁矿井",
-          "desc": "从火成岩深部矿床中提取铂的矿山。",
+          "desc": "从深层火成岩中开采铂金的矿井。",
           "effect_ids": [
             1324
           ]
@@ -815,7 +815,7 @@
           "key": "PANDORA BASE",
           "name": "PANDORA BASE",
           "cn": "潘多拉基地",
-          "desc": "绝密基地，民主空间站的强化组件在此建造。",
+          "desc": "DSS强化设施的绝密搭建地点。",
           "effect_ids": [
             1344
           ]
@@ -824,9 +824,18 @@
           "key": "DATA CENTER",
           "name": "DATA CENTER",
           "cn": "数据中心",
-          "desc": "机器人在这里存储了大量加密信息。",
+          "desc": "机器人将大量加密信息储存在这里。",
           "effect_ids": [
             1353
+          ]
+        },
+        {
+          "key": "E-711 EXTRACTION FACILITY",
+          "name": "E-711 EXTRACTION FACILITY",
+          "cn": "711元素开采设施",
+          "desc": "目前大规模采矿与钻探作业正在进行，旨在从这个前虫窝世界的地方找到高价值物质711元素的踪迹。",
+          "effect_ids": [
+            1333
           ]
         }
       ]

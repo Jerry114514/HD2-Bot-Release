@@ -62,7 +62,7 @@ class EffectDescriptionTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp, data.snapshot_scope(doc), \
                 patch.object(card, "_starmap_cn_map", return_value={}), \
                 patch.object(card, "_planet_intel", return_value=(labels, {})), \
-                patch.object(card, "_effect_descriptions", return_value=descs), \
+                patch.object(card.effects, "catalog", return_value=descs), \
                 patch.object(card, "_sector_maps", return_value={}), \
                 patch.object(card, "_planet_icon_file", return_value=None), \
                 patch.object(card, "_biome_landscape", return_value=None), \

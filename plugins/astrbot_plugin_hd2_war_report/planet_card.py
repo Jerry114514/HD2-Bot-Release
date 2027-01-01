@@ -4,7 +4,8 @@ import os
 import urllib.request
 
 from astrbot_plugin_hd2_common import data as shared
-from astrbot_plugin_hd2_common import tactical
+from astrbot_plugin_hd2_common import tactical, effects
+from astrbot_plugin_hd2_common.sources import load_effect_id_cn
 from astrbot_plugin_hd2_common.sources import table_candidates as _table_candidates
 from astrbot_plugin_hd2_common.ui.components import paste_contain, table
 from astrbot_plugin_hd2_common.ui.layout import Canvas
@@ -137,14 +138,19 @@ def _planet_intel():
         if not isinstance(value, dict):
             return
         for cat in value.get("categories") or []:
+            if not isinstance(cat, dict):
+                continue
             nm = cat.get("name") or cat.get("key") or ""
             for entry in cat.get("entries") or []:
+                if not isinstance(entry, dict):
+                    continue
                 label = entry.get("cn") or entry.get("name") or ""
                 for eid in entry.get("effect_ids") or []:
+                    eid = effects.effect_id(eid)
                     if eid is None:
                         continue
                     if overwrite or eid not in cn:
-                        if label:
+                        if isinstance(label, str) and label:
                             cn[eid] = label
                         grp[eid] = nm
 
@@ -178,22 +184,10 @@ def _planet_intel():
                 i = int(k)
             except Exception:
                 continue
-            if i not in cn and val:
+            if i not in cn and isinstance(val, str) and val.strip():
                 cn[i] = val
-    try:
-        path = next((p for p in _table_candidates("effect_id_cn.json") if os.path.isfile(p)), "")
-        if path:
-            with open(path, encoding="utf-8") as stream:
-                local = json.load(stream)
-            for key, label in local.items():
-                try:
-                    eid = int(key)
-                except (TypeError, ValueError):
-                    continue
-                if eid not in cn and label:
-                    cn[eid] = label
-    except (OSError, ValueError, TypeError):
-        pass
+    # Site/cache supplement unknown IDs only. Group labels may describe DSS bundles.
+    cn.update(load_effect_id_cn())
     return cn, grp
 
 
@@ -236,30 +230,12 @@ def _effect_descriptions():
 
 
 def _effect_items(eids, cn_map=None, grp=None, desc_map=None):
-    """activeEffects → [{label, group, desc}]；同一中文名只保留一条，缺描述时用同名项补齐。"""
-    cn_map, grp = cn_map or {}, grp or {}
     if desc_map is None:
         desc_map = _effect_descriptions()
-    items, index = [], {}
-    for eid in eids or ():
-        if eid is None:
-            continue
-        info = desc_map.get(eid) or {}
-        label = cn_map.get(eid) or ("#" + str(eid))
-        desc = info.get("desc") or ""
-        if label in index:
-            row = items[index[label]]
-            if not row["desc"] and desc:
-                row["desc"] = desc
-            continue
-        index[label] = len(items)
-        items.append({"label": label,
-                      "group": grp.get(eid) or info.get("group") or "",
-                      "desc": desc})
-    return items
+    return effects.items(eids, cn_map or {}, grp or {}, desc_map)
 
 
-PLANET_CARD_LAYOUT_VERSION = 4
+PLANET_CARD_LAYOUT_VERSION = 5
 
 
 def _eta_text(hours, progress=None):
@@ -512,7 +488,7 @@ def _tactical_column(column, objectives):
         column.paragraph("该星球暂未形成可执行的包围、对弈或星域解放条件。", F(17), DIM)
 
 
-def _draw_planet(c, data, planet, name, rate):
+def _draw_planet(c, data, planet, name, rate, *, catalog):
     state = shared.campaign_state(data, planet)
     c.header("星球指挥台", "PLANET COMMAND")
     width = c.width - c.pad * 2
@@ -571,7 +547,9 @@ def _draw_planet(c, data, planet, name, rate):
     c.gap(14)
     c.section("环境与作战词条")
     cn_map, groups = _planet_intel()
-    items = _effect_items(planet.get("activeEffects") or [], cn_map, groups)
+    descriptions = _effect_descriptions()
+    descriptions.update(catalog)
+    items = _effect_items(planet.get("activeEffects") or [], cn_map, groups, descriptions)
     pending = []
     previous_group = None
     for item in items:
@@ -608,13 +586,15 @@ def render_planet_card(slug, title_cn=None, out_dir=None, *, rate=None):
             with shared.snapshot_scope(data):
                 rate = planet_rate_view(data, planet)
         rev = f"planet-tactical-v2:layout{PLANET_CARD_LAYOUT_VERSION}:{data.get('fetchedAt')}:{key}:{title_cn or ''}"
-        rev += json.dumps(rate, sort_keys=True)
+        active = planet.get("activeEffects") or []
+        catalog = effects.catalog(data, active)
+        rev += json.dumps([rate, active, catalog], sort_keys=True)
         out = os.path.join(out_dir or CACHE_DIR, "planet_" + key.replace(" ", "_") + ".png")
 
         def draw(_dr, img):
             name = _planet_display_name(slug, title_cn, _starmap_cn_map(), planet.get("name"))
             c = Canvas()
-            _draw_planet(c, data, planet, name, rate)
+            _draw_planet(c, data, planet, name, rate, catalog=catalog)
             picture, height = c.done()
             img.paste(picture)
             return height
