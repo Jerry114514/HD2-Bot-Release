@@ -68,7 +68,7 @@ def configure(sandbox):
 
 async def verify(installed, current_archive, upgrading):
     from astrbot.api.event import filter
-    from astrbot.api.message_components import At, Plain
+    from astrbot.api.message_components import At, Node, Nodes, Plain
     from astrbot.core import sp
     from astrbot.core.config.default import DEFAULT_CONFIG
     from astrbot.core.pipeline.context import PipelineContext, call_event_hook
@@ -87,6 +87,16 @@ async def verify(installed, current_archive, upgrading):
     from astrbot.core.star.star_handler import EventType, star_handlers_registry
     from astrbot.core.star.star_manager import PluginManager
 
+    def plain_parts(components):
+        # OneBot wraps long text in a forward even when segmented replies are disabled.
+        for part in components:
+            if isinstance(part, Plain):
+                yield part.text
+            elif isinstance(part, Node):
+                yield from plain_parts(part.content)
+            elif isinstance(part, Nodes):
+                yield from plain_parts(part.nodes)
+
     class CaptureEvent(AstrMessageEvent):
         def __init__(self, text, *, private=False, group="1001", adapter="selected", notice=False, mention=False,
                      platform="aiocqhttp"):
@@ -104,8 +114,16 @@ async def verify(installed, current_archive, upgrading):
             self.replies = []
 
         async def send(self, chain):
-            self.replies.append("".join(c.text for c in chain.chain if isinstance(c, Plain)))
+            self.replies.append("".join(plain_parts(chain.chain)))
             self._has_send_oper = True
+
+    # Cover both forms even if the help text drops below the forwarding threshold.
+    probe = CaptureEvent("/帮助 文字")
+    await probe.send(probe.plain_result("短回复"))
+    await probe.send(probe.chain_result([Nodes(nodes=[
+        Node(content=[At(qq="15"), Plain("正文")]), Node(content=[Plain("链接")]),
+    ])]))
+    assert probe.replies == ["短回复", "正文链接"], probe.replies
 
     config = copy.deepcopy(DEFAULT_CONFIG)
     config.update(admins_id=[], wake_prefix=["/"], plugin_set=["*"], t2i=False)
@@ -209,7 +227,9 @@ async def verify(installed, current_archive, upgrading):
         await check_buttons()
         for selected in (["*"], [SUITE, "scope_observer"]):
             config["plugin_set"] = selected
-            assert "作战手册" in (await run("/帮助 文字")).replies[0]
+            help_replies = (await run("/帮助 文字")).replies
+            assert len(help_replies) == 1, help_replies
+            assert "作战手册" in help_replies[0] and "HD2-Bot-Release" in help_replies[0], help_replies
             assert "欢迎" in (await run("", notice=True)).replies[0]
             # The same member is deliberately deduplicated for 120 seconds.
             star_map[MODULE].star_cls._welcome._seen.clear()
