@@ -1,0 +1,29 @@
+version = 1
+
+[[annotations]]
+path = [
+    ".github/workflows/check.yml",
+    "LICENSING.md",
+    "plugins/astrbot_plugin_hd2_btk/bridge.js",
+    "plugins/astrbot_plugin_hd2_btk/sdk/index.js",
+    "plugins/astrbot_plugin_hd2_btk/sdk/selftest.js",
+    "plugins/astrbot_plugin_hd2_roll/_convert_catalog_icons.py",
+    "plugins/astrbot_plugin_hd2_roll/_convert_icons.py",
+    "plugins/astrbot_plugin_hd2_roll/draw_bridge.mjs",
+    "scripts/check.py",
+    "scripts/console_ui.html",
+    "scripts/instance.py",
+    "scripts/launch.py",
+    "scripts/onebot_send_msg.py",
+    "scripts/push_via_github_api.py",
+    "scripts/restart_webui.py",
+    "scripts/update_loadout_runtime.py",
+    "scripts/ws_inject.py",
+    "start.bat",
+    "start.sh",
+    "sync_plugins.py",
+    "启动HD2推送终端.bat"
+]
+precedence = "closest"
+SPDX-FileCopyrightText = "HD2-Bot contributors"
+SPDX-License-Identifier = "LicenseRef-MITNC-1.1"
